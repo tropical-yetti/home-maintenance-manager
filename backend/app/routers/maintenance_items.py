@@ -1,0 +1,75 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from .. import models, schemas
+from ..database import get_db
+
+router = APIRouter(prefix="/api/maintenance-items", tags=["maintenance-items"])
+
+
+@router.get("", response_model=list[schemas.MaintenanceItem])
+def list_maintenance_items(appliance_id: int | None = None, db: Session = Depends(get_db)):
+    query = db.query(models.MaintenanceItem)
+    if appliance_id is not None:
+        query = query.filter(models.MaintenanceItem.appliance_id == appliance_id)
+    return query.order_by(models.MaintenanceItem.name).all()
+
+
+@router.post("", response_model=schemas.MaintenanceItem, status_code=201)
+def create_maintenance_item(
+    payload: schemas.MaintenanceItemCreate, db: Session = Depends(get_db)
+):
+    if db.get(models.Appliance, payload.appliance_id) is None:
+        raise HTTPException(status_code=404, detail="Appliance not found")
+    item = models.MaintenanceItem(**payload.model_dump())
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.get("/{item_id}", response_model=schemas.MaintenanceItem)
+def get_maintenance_item(item_id: int, db: Session = Depends(get_db)):
+    item = db.get(models.MaintenanceItem, item_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Maintenance item not found")
+    return item
+
+
+@router.put("/{item_id}", response_model=schemas.MaintenanceItem)
+def update_maintenance_item(
+    item_id: int, payload: schemas.MaintenanceItemUpdate, db: Session = Depends(get_db)
+):
+    item = db.get(models.MaintenanceItem, item_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Maintenance item not found")
+    if db.get(models.Appliance, payload.appliance_id) is None:
+        raise HTTPException(status_code=404, detail="Appliance not found")
+    for field, value in payload.model_dump().items():
+        setattr(item, field, value)
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.delete("/{item_id}", status_code=204)
+def delete_maintenance_item(item_id: int, db: Session = Depends(get_db)):
+    item = db.get(models.MaintenanceItem, item_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Maintenance item not found")
+    db.delete(item)
+    db.commit()
+
+
+@router.post("/{item_id}/log-completion", response_model=schemas.MaintenanceItem)
+def log_completion(
+    item_id: int, payload: schemas.MaintenanceCompletion, db: Session = Depends(get_db)
+):
+    """Record that this maintenance item's task was just performed, resetting its forecast."""
+    item = db.get(models.MaintenanceItem, item_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Maintenance item not found")
+    item.last_performed_at = payload.performed_at
+    db.commit()
+    db.refresh(item)
+    return item

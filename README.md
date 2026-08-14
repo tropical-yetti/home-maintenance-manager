@@ -1,0 +1,138 @@
+# Gerenciamento de Manutenção Residencial
+
+## App (skeleton)
+
+A minimal full-stack app for tracking appliances, their recurring maintenance
+items, supplies, maintenance forecasts, and extraordinary (unscheduled)
+maintenance events.
+
+- `backend/` — FastAPI + SQLAlchemy + SQLite
+- `frontend/` — Vue 3 (Vite)
+
+### Backend
+
+Dependencies are managed with [uv](https://docs.astral.sh/uv/).
+
+```bash
+cd backend
+uv sync                       # installs deps into backend/.venv (incl. dev deps)
+uv run alembic upgrade head   # create/update the SQLite schema
+uv run uvicorn app.main:app --reload --port 8000
+uv run pytest                 # run the test suite
+```
+
+API docs: http://localhost:8000/docs. Override `DATABASE_URL` and
+`CORS_ORIGINS` env vars as needed (see `docker-compose.yml` for examples).
+CORS also allows any `localhost`/private-LAN origin (192.168.x.x, 10.x.x.x,
+172.16-31.x.x) on any port out of the box — see "Accessing from other
+devices" below.
+
+Schema changes are managed with [Alembic](https://alembic.sqlalchemy.org/)
+(`backend/alembic/`), not auto-created by the app. After changing a model in
+`app/models.py`:
+
+```bash
+uv run alembic revision --autogenerate -m "describe the change"
+uv run alembic upgrade head
+```
+
+Always read the generated migration before applying it — autogenerate is a
+starting point, not a guarantee (it won't detect things like column renames
+or data migrations on its own). The test suite creates its schema directly
+from the models (see `tests/conftest.py`), independent of the migration
+chain, so it stays fast.
+
+### Frontend
+
+Requires Node.js (18+).
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+App: http://localhost:5173 (expects the backend running on port 8000). By
+default the frontend talks to port 8000 on whatever host it was itself
+loaded from — no config needed for `localhost` or a LAN IP. Set
+`VITE_API_BASE_URL` only if the backend is reachable at a different
+host/port than that (e.g. behind a reverse proxy or tunnel).
+
+### Running with Docker
+
+Requires Docker (or another Compose-compatible engine) and the Compose
+plugin. Both Dockerfiles and `docker-compose.yml` were built and
+smoke-tested with Podman during development.
+
+**Development** (hot-reload for both services, bind-mounts the source dirs):
+
+```bash
+docker compose up --build
+```
+
+- Backend: http://localhost:8000 (auto-reloads on `backend/app` changes)
+- Frontend: http://localhost:5173 (Vite dev server, auto-reloads on `frontend/src` changes)
+
+Run the backend test suite inside its container:
+
+```bash
+docker compose exec backend uv run pytest
+```
+
+**Production-style deploy** (frontend built to static assets and served by
+nginx; backend runs without reload):
+
+```bash
+docker compose -f docker-compose.prod.yml up --build
+```
+
+- Backend: http://localhost:8000
+- Frontend: http://localhost:8080
+
+Both compose files persist the SQLite database in a named volume
+(`backend_data`) so it survives container restarts. The backend container
+runs `alembic upgrade head` automatically on startup (see
+`backend/entrypoint.sh`) before serving requests, so the schema is always
+up to date — you don't need to run migrations manually when using Docker.
+
+### Accessing from other devices (phone, LAN)
+
+Works out of the box — open `http://<your-machine's-LAN-IP>:5173` (dev) or
+`:8080` (Docker prod) from a phone or other device on the same network. No
+config needed. This relies on two things:
+
+- The frontend's API client defaults to talking to port 8000 on whatever
+  host the page itself was loaded from (`frontend/src/api/client.js`),
+  instead of a hardcoded `localhost`.
+- The backend's CORS policy allows any `localhost`/private-LAN origin on
+  any port (`backend/app/main.py`), not just one hardcoded origin — since a
+  LAN IP can change across networks/DHCP leases.
+
+Running the dev servers directly (not via Docker) needs an explicit
+`--host`/bind-all flag, since both dev servers default to `localhost`-only:
+Vite already sets `host: true` in `vite.config.js`; for the backend add
+`--host 0.0.0.0` — `uv run uvicorn app.main:app --reload --port 8000 --host 0.0.0.0`.
+
+For anything beyond a home LAN — a tunnel (ngrok, Cloudflare Tunnel), a
+public domain, a reverse proxy — set `CORS_ORIGINS` (backend, comma-separated
+exact origins) and `VITE_API_BASE_URL` (frontend, rebuild required since it's
+baked in at build time) explicitly instead of relying on the LAN defaults.
+
+### Domain model
+
+- **Appliance** — name (required), brand/model (optional), free-text
+  description (optional). Covers both branded appliances ("Vacuum cleaner" /
+  "WAP Power Speed 2000") and generic items with no brand ("Rug").
+- **Maintenance item** — a recurring maintenance task for an appliance: SKU
+  (optional), name, description, interval in months. Covers both
+  part-specific tasks ("Filter replacement", SKU `ABC123`, 12 months) and
+  generic tasks with no SKU ("Washing", 6 months).
+- **Supply** — consumable/part catalog (insumos), optionally linked to a
+  maintenance item.
+- **Forecast** — computed per maintenance item from `last_performed_at +
+  interval_months`; the Forecast page flags items as overdue / due soon / ok
+  / unscheduled (this is the "notify about preventive maintenance" surface —
+  currently an in-app dashboard, no email/push yet).
+- **Extraordinary maintenance** — unscheduled maintenance event tied to an
+  appliance, optionally referencing a maintenance item it replaced.
+

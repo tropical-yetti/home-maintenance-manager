@@ -1,0 +1,119 @@
+from datetime import date, datetime
+
+from pydantic import BaseModel, ConfigDict
+
+
+# ---------- Appliance ----------
+
+
+class ApplianceBase(BaseModel):
+    name: str
+    brand: str | None = None
+    model: str | None = None
+    description: str | None = None
+
+
+class ApplianceCreate(ApplianceBase):
+    pass
+
+
+class ApplianceUpdate(ApplianceBase):
+    pass
+
+
+class Appliance(ApplianceBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime
+
+
+# ---------- MaintenanceItem ----------
+
+
+class MaintenanceItemBase(BaseModel):
+    appliance_id: int
+    sku: str | None = None
+    name: str
+    description: str | None = None
+    interval_months: int
+    quantity_in_stock: int | None = None
+
+
+class MaintenanceItemCreate(MaintenanceItemBase):
+    pass
+
+
+class MaintenanceItemUpdate(MaintenanceItemBase):
+    pass
+
+
+class MaintenanceItem(MaintenanceItemBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    last_performed_at: date | None
+    created_at: datetime
+
+
+class MaintenanceItemForecast(MaintenanceItem):
+    appliance_name: str
+    next_due_at: date | None
+    status: str  # "overdue" | "due_soon" | "ok" | "unscheduled"
+
+
+class MaintenanceCompletion(BaseModel):
+    performed_at: date
+
+
+# ---------- Supply ----------
+
+
+class SupplyBase(BaseModel):
+    name: str
+    sku: str | None = None
+    description: str | None = None
+    unit: str | None = None
+    quantity_in_stock: int | None = None
+    maintenance_item_id: int | None = None
+
+
+class SupplyCreate(SupplyBase):
+    pass
+
+
+class SupplyUpdate(SupplyBase):
+    pass
+
+
+class Supply(SupplyBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime
+
+
+# ---------- ExtraordinaryMaintenance ----------
+
+
+class ExtraordinaryMaintenanceBase(BaseModel):
+    appliance_id: int
+    performed_at: date
+    description: str
+    replaced_maintenance_item_id: int | None = None
+    notes: str | None = None
+
+
+class ExtraordinaryMaintenanceCreate(ExtraordinaryMaintenanceBase):
+    pass
+
+
+class ExtraordinaryMaintenanceUpdate(ExtraordinaryMaintenanceBase):
+    pass
+
+
+class ExtraordinaryMaintenance(ExtraordinaryMaintenanceBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime

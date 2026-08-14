@@ -1,0 +1,93 @@
+from datetime import date, datetime
+
+from dateutil.relativedelta import relativedelta
+from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .database import Base
+
+
+class Appliance(Base):
+    __tablename__ = "appliances"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    brand: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    model: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+    maintenance_items: Mapped[list["MaintenanceItem"]] = relationship(
+        back_populates="appliance", cascade="all, delete-orphan"
+    )
+    extraordinary_maintenances: Mapped[list["ExtraordinaryMaintenance"]] = relationship(
+        back_populates="appliance", cascade="all, delete-orphan"
+    )
+
+
+class MaintenanceItem(Base):
+    """A recurring maintenance task defined for an appliance (e.g. 'Filter replacement' every 12 months)."""
+
+    __tablename__ = "maintenance_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    appliance_id: Mapped[int] = mapped_column(ForeignKey("appliances.id"), nullable=False)
+    sku: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    interval_months: Mapped[int] = mapped_column(Integer, nullable=False)
+    last_performed_at: Mapped[date | None] = mapped_column(Date, nullable=True)
+    quantity_in_stock: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+    appliance: Mapped["Appliance"] = relationship(back_populates="maintenance_items")
+    supplies: Mapped[list["Supply"]] = relationship(back_populates="maintenance_item")
+    replaced_by: Mapped[list["ExtraordinaryMaintenance"]] = relationship(
+        back_populates="replaced_maintenance_item"
+    )
+
+    @property
+    def next_due_at(self) -> date | None:
+        if self.last_performed_at is None:
+            return None
+        return self.last_performed_at + relativedelta(months=self.interval_months)
+
+
+class Supply(Base):
+    """A consumable/part (insumo) used for maintenance, optionally tied to a specific maintenance item."""
+
+    __tablename__ = "supplies"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    sku: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    unit: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    quantity_in_stock: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    maintenance_item_id: Mapped[int | None] = mapped_column(
+        ForeignKey("maintenance_items.id"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+    maintenance_item: Mapped["MaintenanceItem | None"] = relationship(back_populates="supplies")
+
+
+class ExtraordinaryMaintenance(Base):
+    """An unscheduled maintenance event, optionally recording which maintenance item it replaced."""
+
+    __tablename__ = "extraordinary_maintenances"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    appliance_id: Mapped[int] = mapped_column(ForeignKey("appliances.id"), nullable=False)
+    performed_at: Mapped[date] = mapped_column(Date, nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    replaced_maintenance_item_id: Mapped[int | None] = mapped_column(
+        ForeignKey("maintenance_items.id"), nullable=True
+    )
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+    appliance: Mapped["Appliance"] = relationship(back_populates="extraordinary_maintenances")
+    replaced_maintenance_item: Mapped["MaintenanceItem | None"] = relationship(
+        back_populates="replaced_by"
+    )

@@ -1,0 +1,171 @@
+<script setup>
+import { computed, onMounted, reactive, ref } from "vue";
+import { api } from "../api/client.js";
+import SortableHeader from "../components/SortableHeader.vue";
+import { useForecast } from "../composables/useForecast.js";
+
+const STATUS_LABELS = {
+  overdue: "Overdue",
+  due_soon: "Due soon",
+  ok: "OK",
+  unscheduled: "Unscheduled",
+};
+
+const NEAR_STATUSES = new Set(["overdue", "due_soon"]);
+
+function todayISO() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function compareForSort(a, b, key, direction) {
+  const av = a[key];
+  const bv = b[key];
+  if (av == null && bv == null) return 0;
+  if (av == null) return 1; // items missing a date always sort last
+  if (bv == null) return -1;
+
+  const cmp = key === "appliance_name" ? av.localeCompare(bv) : av < bv ? -1 : av > bv ? 1 : 0;
+  return direction === "asc" ? cmp : -cmp;
+}
+
+const { forecast, loadForecast } = useForecast();
+
+const error = ref(null);
+const completionDates = reactive({});
+const sortKey = ref(null);
+const sortDirection = ref("asc");
+
+onMounted(() => {
+  loadForecast();
+});
+
+function dateFor(itemId) {
+  return completionDates[itemId] ?? todayISO();
+}
+
+function handleDateChange(itemId, event) {
+  completionDates[itemId] = event.target.value;
+}
+
+async function handleLogCompletion(itemId) {
+  error.value = null;
+  try {
+    await api.post(`/maintenance-items/${itemId}/log-completion`, {
+      performed_at: dateFor(itemId),
+    });
+    loadForecast();
+  } catch (err) {
+    error.value = err.message;
+  }
+}
+
+function handleSort(key) {
+  if (sortKey.value === key) {
+    sortDirection.value = sortDirection.value === "asc" ? "desc" : "asc";
+  } else {
+    sortKey.value = key;
+    sortDirection.value = "asc";
+  }
+}
+
+const sortedForecast = computed(() => {
+  if (!sortKey.value) return forecast.value;
+  return [...forecast.value].sort((a, b) =>
+    compareForSort(a, b, sortKey.value, sortDirection.value)
+  );
+});
+
+const overdueCount = computed(() => forecast.value.filter((f) => f.status === "overdue").length);
+const dueSoonCount = computed(() => forecast.value.filter((f) => f.status === "due_soon").length);
+</script>
+
+<template>
+  <div>
+    <div v-if="error" class="error-banner">{{ error }}</div>
+
+    <div
+      v-if="overdueCount > 0 || dueSoonCount > 0"
+      class="card"
+      :style="{ borderColor: overdueCount > 0 ? '#dc2626' : '#d97706' }"
+    >
+      <h2>Notifications</h2>
+      <p>
+        <template v-if="overdueCount > 0"
+          ><strong>{{ overdueCount }}</strong> maintenance item(s) overdue.
+        </template>
+        <template v-if="dueSoonCount > 0"
+          ><strong>{{ dueSoonCount }}</strong> maintenance item(s) due within 15 days.</template
+        >
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>Maintenance forecast</h2>
+      <p v-if="forecast.length === 0" class="muted">No maintenance items registered yet.</p>
+      <div v-else class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <SortableHeader
+                field-key="appliance_name"
+                label="Appliance"
+                :sort-key="sortKey"
+                :sort-direction="sortDirection"
+                @sort="handleSort"
+              />
+              <th>Maintenance item</th>
+              <th>Interval</th>
+              <SortableHeader
+                field-key="last_performed_at"
+                label="Last performed"
+                :sort-key="sortKey"
+                :sort-direction="sortDirection"
+                @sort="handleSort"
+              />
+              <SortableHeader
+                field-key="next_due_at"
+                label="Next due"
+                :sort-key="sortKey"
+                :sort-direction="sortDirection"
+                @sort="handleSort"
+              />
+              <th>Status</th>
+              <th>Log completion</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="f in sortedForecast" :key="f.id">
+              <td>{{ f.appliance_name }}</td>
+              <td>
+                <span
+                  v-if="NEAR_STATUSES.has(f.status)"
+                  class="near-dot"
+                  title="Needs maintenance soon"
+                />
+                {{ f.name }}
+              </td>
+              <td>{{ f.interval_months }} mo</td>
+              <td class="muted">{{ f.last_performed_at || "never" }}</td>
+              <td class="muted">{{ f.next_due_at || "—" }}</td>
+              <td>
+                <span :class="`status-badge status-${f.status}`">{{
+                  STATUS_LABELS[f.status]
+                }}</span>
+              </td>
+              <td>
+                <div class="row-actions">
+                  <input
+                    type="date"
+                    :value="dateFor(f.id)"
+                    @input="handleDateChange(f.id, $event)"
+                  />
+                  <button class="primary" @click="handleLogCompletion(f.id)">Log</button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</template>
