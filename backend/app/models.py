@@ -15,6 +15,14 @@ class Appliance(Base):
     brand: Mapped[str | None] = mapped_column(String(120), nullable=True)
     model: Mapped[str | None] = mapped_column(String(120), nullable=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Uploaded PDFs live on disk (see app/storage.py); these columns only track the
+    # server-generated on-disk filename and the original filename for display/download.
+    instruction_manual_filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    instruction_manual_original_name: Mapped[str | None] = mapped_column(
+        String(255), nullable=True
+    )
+    service_manual_filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    service_manual_original_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     maintenance_items: Mapped[list["MaintenanceItem"]] = relationship(

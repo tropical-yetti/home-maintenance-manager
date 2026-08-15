@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { api } from "../api/client.js";
 
 const emptyForm = { name: "", brand: "", model: "", description: "" };
@@ -8,6 +8,12 @@ const appliances = ref([]);
 const form = reactive({ ...emptyForm });
 const editingId = ref(null);
 const error = ref(null);
+const instructionManualFile = ref(null);
+const serviceManualFile = ref(null);
+// Bumped on reset/edit so the file <input> elements remount and visually clear —
+// browsers don't let JS set a file input's displayed value, only recreating the
+// element does that.
+const fileInputResetKey = ref(0);
 
 function load() {
   api
@@ -22,9 +28,25 @@ function load() {
 
 onMounted(load);
 
+const editingAppliance = computed(() =>
+  editingId.value ? appliances.value.find((a) => a.id === editingId.value) : null
+);
+
 function resetForm() {
   Object.assign(form, emptyForm);
   editingId.value = null;
+  instructionManualFile.value = null;
+  serviceManualFile.value = null;
+  fileInputResetKey.value++;
+}
+
+async function uploadSelectedManuals(applianceId) {
+  if (instructionManualFile.value) {
+    await api.upload(`/appliances/${applianceId}/manuals/instruction`, instructionManualFile.value);
+  }
+  if (serviceManualFile.value) {
+    await api.upload(`/appliances/${applianceId}/manuals/service`, serviceManualFile.value);
+  }
 }
 
 async function handleSubmit() {
@@ -36,11 +58,14 @@ async function handleSubmit() {
     description: form.description || null,
   };
   try {
+    let applianceId = editingId.value;
     if (editingId.value) {
       await api.put(`/appliances/${editingId.value}`, payload);
     } else {
-      await api.post("/appliances", payload);
+      const created = await api.post("/appliances", payload);
+      applianceId = created.id;
     }
+    await uploadSelectedManuals(applianceId);
     resetForm();
     load();
   } catch (err) {
@@ -54,6 +79,9 @@ function handleEdit(appliance) {
   form.brand = appliance.brand || "";
   form.model = appliance.model || "";
   form.description = appliance.description || "";
+  instructionManualFile.value = null;
+  serviceManualFile.value = null;
+  fileInputResetKey.value++;
 }
 
 async function handleDelete(id) {
@@ -67,8 +95,33 @@ async function handleDelete(id) {
   }
 }
 
+async function handleRemoveManual(manualType) {
+  if (!editingId.value) return;
+  error.value = null;
+  try {
+    await api.del(`/appliances/${editingId.value}/manuals/${manualType}`);
+    load();
+  } catch (err) {
+    error.value = err.message;
+  }
+}
+
+function onInstructionFileChange(event) {
+  instructionManualFile.value = event.target.files[0] || null;
+}
+
+function onServiceFileChange(event) {
+  serviceManualFile.value = event.target.files[0] || null;
+}
+
 function brandModel(a) {
   return [a.brand, a.model].filter(Boolean).join(" / ") || "—";
+}
+
+// disposition "inline" opens the PDF in the browser's own viewer (new tab);
+// "attachment" forces a save-as download instead.
+function manualUrl(applianceId, manualType, disposition = "inline") {
+  return api.url(`/appliances/${applianceId}/manuals/${manualType}?disposition=${disposition}`);
 }
 </script>
 
@@ -100,6 +153,44 @@ function brandModel(a) {
             placeholder="e.g. dimensions, compatible models, location"
           />
         </div>
+        <div class="form-grid" style="margin-bottom: 0.75rem">
+          <div class="field">
+            <label>Instruction manual (optional, PDF)</label>
+            <div v-if="editingAppliance?.instruction_manual_original_name" class="row-actions">
+              <a :href="manualUrl(editingId, 'instruction')" target="_blank">
+                {{ editingAppliance.instruction_manual_original_name }}
+              </a>
+              <a :href="manualUrl(editingId, 'instruction', 'attachment')">Download</a>
+              <button type="button" class="danger" @click="handleRemoveManual('instruction')">
+                Remove
+              </button>
+            </div>
+            <input
+              :key="`instruction-${fileInputResetKey}`"
+              type="file"
+              accept="application/pdf"
+              @change="onInstructionFileChange"
+            />
+          </div>
+          <div class="field">
+            <label>Service manual (optional, PDF)</label>
+            <div v-if="editingAppliance?.service_manual_original_name" class="row-actions">
+              <a :href="manualUrl(editingId, 'service')" target="_blank">
+                {{ editingAppliance.service_manual_original_name }}
+              </a>
+              <a :href="manualUrl(editingId, 'service', 'attachment')">Download</a>
+              <button type="button" class="danger" @click="handleRemoveManual('service')">
+                Remove
+              </button>
+            </div>
+            <input
+              :key="`service-${fileInputResetKey}`"
+              type="file"
+              accept="application/pdf"
+              @change="onServiceFileChange"
+            />
+          </div>
+        </div>
         <div class="form-actions">
           <button type="submit" class="primary">
             {{ editingId ? "Save changes" : "Add appliance" }}
@@ -119,6 +210,7 @@ function brandModel(a) {
               <th>Name</th>
               <th>Brand / Model</th>
               <th>Description</th>
+              <th>Manuals</th>
               <th></th>
             </tr>
           </thead>
@@ -127,6 +219,23 @@ function brandModel(a) {
               <td>{{ a.name }}</td>
               <td class="muted">{{ brandModel(a) }}</td>
               <td class="muted">{{ a.description || "—" }}</td>
+              <td>
+                <div class="row-actions">
+                  <template v-if="a.instruction_manual_original_name">
+                    <a :href="manualUrl(a.id, 'instruction')" target="_blank">Instructions</a>
+                    <a :href="manualUrl(a.id, 'instruction', 'attachment')" title="Download instruction manual">⬇</a>
+                  </template>
+                  <template v-if="a.service_manual_original_name">
+                    <a :href="manualUrl(a.id, 'service')" target="_blank">Service</a>
+                    <a :href="manualUrl(a.id, 'service', 'attachment')" title="Download service manual">⬇</a>
+                  </template>
+                  <span
+                    v-if="!a.instruction_manual_original_name && !a.service_manual_original_name"
+                    class="muted"
+                    >—</span
+                  >
+                </div>
+              </td>
               <td class="row-actions">
                 <button @click="handleEdit(a)">Edit</button>
                 <button class="danger" @click="handleDelete(a.id)">Delete</button>

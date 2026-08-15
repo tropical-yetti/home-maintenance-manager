@@ -2,6 +2,7 @@ import os
 import tempfile
 
 os.environ.setdefault("DATABASE_URL", f"sqlite:///{tempfile.mktemp(suffix='.db')}")
+os.environ.setdefault("UPLOADS_DIR", tempfile.mkdtemp(prefix="manuals-"))
 
 from app import models  # noqa: E402,F401  registers models on Base.metadata
 from app.database import Base, engine  # noqa: E402

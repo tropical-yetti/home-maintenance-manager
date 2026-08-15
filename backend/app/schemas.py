@@ -26,6 +26,10 @@ class Appliance(ApplianceBase):
 
     id: int
     created_at: datetime
+    # Original filenames only (for display / knowing a manual is attached); the
+    # server-generated on-disk name is an implementation detail, never exposed.
+    instruction_manual_original_name: str | None = None
+    service_manual_original_name: str | None = None
 
 
 # ---------- MaintenanceItem ----------
