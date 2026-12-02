@@ -70,6 +70,12 @@ def log_completion(
     if item is None:
         raise HTTPException(status_code=404, detail="Maintenance item not found")
     item.last_performed_at = payload.performed_at
+    # Consumes one unit of whatever's being tracked (e.g. a spare filter). Allowed to go
+    # negative/below zero: that just means it wasn't in stock and was bought specifically
+    # for this maintenance — it must never block logging the maintenance itself. Items not
+    # tracking stock at all (quantity_in_stock is None) are left untouched.
+    if item.quantity_in_stock is not None:
+        item.quantity_in_stock -= 1
     db.commit()
     db.refresh(item)
     return item

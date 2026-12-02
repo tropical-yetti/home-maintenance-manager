@@ -81,6 +81,73 @@ def test_maintenance_item_stock_quantity():
     assert updated["quantity_in_stock"] == 2
 
 
+def test_log_completion_decrements_stock():
+    appliance = client.post("/api/appliances", json={"name": "Water filter system"}).json()
+    item = client.post(
+        "/api/maintenance-items",
+        json={
+            "appliance_id": appliance["id"],
+            "sku": "FILTER-01",
+            "name": "Filter replacement",
+            "description": None,
+            "interval_months": 12,
+            "quantity_in_stock": 3,
+        },
+    ).json()
+
+    updated = client.post(
+        f"/api/maintenance-items/{item['id']}/log-completion",
+        json={"performed_at": "2026-01-01"},
+    ).json()
+
+    assert updated["quantity_in_stock"] == 2
+
+
+def test_log_completion_does_not_touch_untracked_stock():
+    appliance = client.post("/api/appliances", json={"name": "Rug"}).json()
+    item = client.post(
+        "/api/maintenance-items",
+        json={
+            "appliance_id": appliance["id"],
+            "sku": None,
+            "name": "Washing",
+            "description": None,
+            "interval_months": 6,
+        },
+    ).json()
+    assert item["quantity_in_stock"] is None
+
+    updated = client.post(
+        f"/api/maintenance-items/{item['id']}/log-completion",
+        json={"performed_at": "2026-01-01"},
+    ).json()
+
+    assert updated["quantity_in_stock"] is None
+
+
+def test_log_completion_allows_stock_to_go_negative():
+    appliance = client.post("/api/appliances", json={"name": "Dryer"}).json()
+    item = client.post(
+        "/api/maintenance-items",
+        json={
+            "appliance_id": appliance["id"],
+            "sku": "BELT-01",
+            "name": "Belt replacement",
+            "description": None,
+            "interval_months": 12,
+            "quantity_in_stock": 0,
+        },
+    ).json()
+
+    response = client.post(
+        f"/api/maintenance-items/{item['id']}/log-completion",
+        json={"performed_at": "2026-01-01"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["quantity_in_stock"] == -1
+
+
 def test_forecast_due_soon_window_is_15_days():
     appliance = client.post("/api/appliances", json={"name": "Water heater"}).json()
 
@@ -179,3 +246,226 @@ def test_extraordinary_maintenance_resets_replaced_item_cycle():
     assert entry_after["last_performed_at"] == today
     assert entry_after["status"] != "overdue"
     assert entry_after["status"] != "due_soon"
+
+
+def test_extraordinary_maintenance_consumes_stock():
+    appliance = client.post("/api/appliances", json={"name": "Robot vacuum"}).json()
+    item = client.post(
+        "/api/maintenance-items",
+        json={
+            "appliance_id": appliance["id"],
+            "sku": "BRUSH-01",
+            "name": "Brush replacement",
+            "description": None,
+            "interval_months": 12,
+            "quantity_in_stock": 2,
+        },
+    ).json()
+
+    client.post(
+        "/api/extraordinary-maintenances",
+        json={
+            "appliance_id": appliance["id"],
+            "performed_at": "2026-08-10",
+            "description": "Brush belt snapped",
+            "replaced_maintenance_item_id": item["id"],
+            "notes": None,
+        },
+    )
+
+    updated_item = client.get(f"/api/maintenance-items/{item['id']}").json()
+    assert updated_item["quantity_in_stock"] == 1
+
+
+def test_extraordinary_maintenance_allows_stock_to_go_negative():
+    appliance = client.post("/api/appliances", json={"name": "Robot vacuum"}).json()
+    item = client.post(
+        "/api/maintenance-items",
+        json={
+            "appliance_id": appliance["id"],
+            "sku": "BRUSH-01",
+            "name": "Brush replacement",
+            "description": None,
+            "interval_months": 12,
+            "quantity_in_stock": 0,
+        },
+    ).json()
+
+    response = client.post(
+        "/api/extraordinary-maintenances",
+        json={
+            "appliance_id": appliance["id"],
+            "performed_at": "2026-08-10",
+            "description": "Brush belt snapped, bought a replacement specifically for this",
+            "replaced_maintenance_item_id": item["id"],
+            "notes": None,
+        },
+    )
+
+    assert response.status_code == 201
+    updated_item = client.get(f"/api/maintenance-items/{item['id']}").json()
+    assert updated_item["quantity_in_stock"] == -1
+
+
+def test_editing_extraordinary_maintenance_without_changing_replaced_item_does_not_double_consume():
+    appliance = client.post("/api/appliances", json={"name": "Robot vacuum"}).json()
+    item = client.post(
+        "/api/maintenance-items",
+        json={
+            "appliance_id": appliance["id"],
+            "sku": "BRUSH-01",
+            "name": "Brush replacement",
+            "description": None,
+            "interval_months": 12,
+            "quantity_in_stock": 2,
+        },
+    ).json()
+
+    entry = client.post(
+        "/api/extraordinary-maintenances",
+        json={
+            "appliance_id": appliance["id"],
+            "performed_at": "2026-08-10",
+            "description": "Brush belt snapped",
+            "replaced_maintenance_item_id": item["id"],
+            "notes": None,
+        },
+    ).json()
+    assert client.get(f"/api/maintenance-items/{item['id']}").json()["quantity_in_stock"] == 1
+
+    client.put(
+        f"/api/extraordinary-maintenances/{entry['id']}",
+        json={
+            "appliance_id": appliance["id"],
+            "performed_at": "2026-08-10",
+            "description": "Brush belt snapped (typo fixed)",
+            "replaced_maintenance_item_id": item["id"],
+            "notes": None,
+        },
+    )
+
+    assert client.get(f"/api/maintenance-items/{item['id']}").json()["quantity_in_stock"] == 1
+
+
+def test_changing_replaced_item_on_update_returns_old_stock_and_consumes_new():
+    appliance = client.post("/api/appliances", json={"name": "Robot vacuum"}).json()
+    item_a = client.post(
+        "/api/maintenance-items",
+        json={
+            "appliance_id": appliance["id"],
+            "sku": "BRUSH-01",
+            "name": "Brush replacement",
+            "description": None,
+            "interval_months": 12,
+            "quantity_in_stock": 2,
+        },
+    ).json()
+    item_b = client.post(
+        "/api/maintenance-items",
+        json={
+            "appliance_id": appliance["id"],
+            "sku": "FILTER-01",
+            "name": "Filter replacement",
+            "description": None,
+            "interval_months": 6,
+            "quantity_in_stock": 2,
+        },
+    ).json()
+
+    entry = client.post(
+        "/api/extraordinary-maintenances",
+        json={
+            "appliance_id": appliance["id"],
+            "performed_at": "2026-08-10",
+            "description": "Brush belt snapped",
+            "replaced_maintenance_item_id": item_a["id"],
+            "notes": None,
+        },
+    ).json()
+    assert client.get(f"/api/maintenance-items/{item_a['id']}").json()["quantity_in_stock"] == 1
+
+    client.put(
+        f"/api/extraordinary-maintenances/{entry['id']}",
+        json={
+            "appliance_id": appliance["id"],
+            "performed_at": "2026-08-10",
+            "description": "Actually it was the filter that failed",
+            "replaced_maintenance_item_id": item_b["id"],
+            "notes": None,
+        },
+    )
+
+    assert client.get(f"/api/maintenance-items/{item_a['id']}").json()["quantity_in_stock"] == 2
+    assert client.get(f"/api/maintenance-items/{item_b['id']}").json()["quantity_in_stock"] == 1
+
+
+def test_clearing_replaced_item_on_update_returns_stock():
+    appliance = client.post("/api/appliances", json={"name": "Robot vacuum"}).json()
+    item = client.post(
+        "/api/maintenance-items",
+        json={
+            "appliance_id": appliance["id"],
+            "sku": "BRUSH-01",
+            "name": "Brush replacement",
+            "description": None,
+            "interval_months": 12,
+            "quantity_in_stock": 2,
+        },
+    ).json()
+
+    entry = client.post(
+        "/api/extraordinary-maintenances",
+        json={
+            "appliance_id": appliance["id"],
+            "performed_at": "2026-08-10",
+            "description": "Brush belt snapped",
+            "replaced_maintenance_item_id": item["id"],
+            "notes": None,
+        },
+    ).json()
+    assert client.get(f"/api/maintenance-items/{item['id']}").json()["quantity_in_stock"] == 1
+
+    client.put(
+        f"/api/extraordinary-maintenances/{entry['id']}",
+        json={
+            "appliance_id": appliance["id"],
+            "performed_at": "2026-08-10",
+            "description": "Turned out unrelated to the brush",
+            "replaced_maintenance_item_id": None,
+            "notes": None,
+        },
+    )
+
+    assert client.get(f"/api/maintenance-items/{item['id']}").json()["quantity_in_stock"] == 2
+
+
+def test_deleting_extraordinary_maintenance_returns_stock():
+    appliance = client.post("/api/appliances", json={"name": "Robot vacuum"}).json()
+    item = client.post(
+        "/api/maintenance-items",
+        json={
+            "appliance_id": appliance["id"],
+            "sku": "BRUSH-01",
+            "name": "Brush replacement",
+            "description": None,
+            "interval_months": 12,
+            "quantity_in_stock": 2,
+        },
+    ).json()
+
+    entry = client.post(
+        "/api/extraordinary-maintenances",
+        json={
+            "appliance_id": appliance["id"],
+            "performed_at": "2026-08-10",
+            "description": "Brush belt snapped",
+            "replaced_maintenance_item_id": item["id"],
+            "notes": None,
+        },
+    ).json()
+    assert client.get(f"/api/maintenance-items/{item['id']}").json()["quantity_in_stock"] == 1
+
+    response = client.delete(f"/api/extraordinary-maintenances/{entry['id']}")
+
+    assert response.status_code == 204
+    assert client.get(f"/api/maintenance-items/{item['id']}").json()["quantity_in_stock"] == 2

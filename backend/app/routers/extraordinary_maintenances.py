@@ -15,14 +15,46 @@ def _validate_refs(payload, db: Session):
             raise HTTPException(status_code=404, detail="Maintenance item not found")
 
 
-def _sync_replaced_item_cycle(entry: models.ExtraordinaryMaintenance, db: Session):
+def _adjust_stock(item_id: int, delta: int, db: Session):
+    """delta=-1 consumes a unit (allowed to go negative — it just means the part
+    wasn't in stock and was bought specifically for this), delta=+1 gives it back.
+    No-op for items that don't track stock at all (quantity_in_stock is None)."""
+    item = db.get(models.MaintenanceItem, item_id)
+    if item is not None and item.quantity_in_stock is not None:
+        item.quantity_in_stock += delta
+
+
+def _sync_replaced_item_cycle(
+    entry: models.ExtraordinaryMaintenance, db: Session, previous_replaced_item_id=None
+):
     """An extraordinary maintenance that replaces a maintenance item counts as
-    performing that maintenance: it resets the item's cycle (last/next due),
-    same as logging a regular completion, even if done ahead of schedule."""
-    if entry.replaced_maintenance_item_id is None:
+    performing that maintenance: it resets the item's cycle (last/next due) and
+    consumes one unit of its stock, same as logging a regular completion, even if
+    done ahead of schedule.
+
+    previous_replaced_item_id is the value this entry's replaced_maintenance_item_id
+    had before this request (None on create). Stock is only consumed/returned for
+    the actual *change* in which item is replaced, so editing an entry without
+    changing its replaced item doesn't double-consume stock, and clearing or
+    switching the replaced item gives the old one's stock back.
+    """
+    new_id = entry.replaced_maintenance_item_id
+
+    if previous_replaced_item_id == new_id:
+        if new_id is not None:
+            item = db.get(models.MaintenanceItem, new_id)
+            item.last_performed_at = entry.performed_at
+            db.commit()
         return
-    item = db.get(models.MaintenanceItem, entry.replaced_maintenance_item_id)
-    item.last_performed_at = entry.performed_at
+
+    if previous_replaced_item_id is not None:
+        _adjust_stock(previous_replaced_item_id, +1, db)
+
+    if new_id is not None:
+        item = db.get(models.MaintenanceItem, new_id)
+        item.last_performed_at = entry.performed_at
+        _adjust_stock(new_id, -1, db)
+
     db.commit()
 
 
@@ -63,11 +95,12 @@ def update_extraordinary_maintenance(
     if entry is None:
         raise HTTPException(status_code=404, detail="Extraordinary maintenance not found")
     _validate_refs(payload, db)
+    previous_replaced_item_id = entry.replaced_maintenance_item_id
     for field, value in payload.model_dump().items():
         setattr(entry, field, value)
     db.commit()
     db.refresh(entry)
-    _sync_replaced_item_cycle(entry, db)
+    _sync_replaced_item_cycle(entry, db, previous_replaced_item_id=previous_replaced_item_id)
     return entry
 
 
@@ -76,5 +109,7 @@ def delete_extraordinary_maintenance(entry_id: int, db: Session = Depends(get_db
     entry = db.get(models.ExtraordinaryMaintenance, entry_id)
     if entry is None:
         raise HTTPException(status_code=404, detail="Extraordinary maintenance not found")
+    if entry.replaced_maintenance_item_id is not None:
+        _adjust_stock(entry.replaced_maintenance_item_id, +1, db)
     db.delete(entry)
     db.commit()

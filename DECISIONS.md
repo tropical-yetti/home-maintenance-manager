@@ -90,6 +90,27 @@ Vitest pinned to the 2.x line (not latest 5.x) because 5.x requires Vite
 (see the deferred-upgrade entry below). 2.1.9 depends on `vite: ^5.0.0`,
 matching what's already installed.
 
+## 2026-12-02 — MaintenanceItem.quantity_in_stock auto-decrements on use
+
+Resolves the open `quantity_in_stock` item below, for `MaintenanceItem`
+specifically. Stock is consumed (−1) when a maintenance item's task is
+performed — via `POST /maintenance-items/{id}/log-completion`, or via an
+`ExtraordinaryMaintenance` that names it as the replaced item. Explicit
+requirement: missing stock must never block registering the maintenance —
+going negative is allowed and just means the part wasn't in stock and was
+bought specifically for that activity, so there's no floor check at all.
+Items that don't track stock (`quantity_in_stock IS NULL`) are left
+untouched rather than turned into `-1`.
+
+Editing or deleting an `ExtraordinaryMaintenance` record adjusts stock by
+the *change* in which item it replaces (give back the old item's unit,
+consume the new one's), rather than unconditionally decrementing again —
+otherwise resaving an edit without changing the replaced item would
+double-consume stock, and deleting the record would permanently lose a
+unit. Plain `log-completion` calls don't need this since there's no
+edit/delete path for them — each call is its own one-shot event, matching
+how `last_performed_at` already behaves.
+
 ## Deferred / open
 
 - **Vite major upgrade (5 → 8)**: would resolve a moderate/high `npm audit`
@@ -98,8 +119,9 @@ matching what's already installed.
   Deferred: it's a breaking multi-major jump, and the risk only applies
   while `npm run dev` is actively running. Revisit if upgrading Vite
   becomes necessary for another reason.
-- **`quantity_in_stock` fields** (on `MaintenanceItem` and `Supply`) are
-  fully wired through the API/UI but nothing automatically decrements them
-  when a maintenance is logged — today it's manual bookkeeping only. Not
-  yet decided whether to (a) auto-decrement on completion, (b) add a
-  low-stock alert on top of the manual value, or (c) leave it as-is.
+- **`Supply.quantity_in_stock`** is still manual-only bookkeeping — performing
+  the `MaintenanceItem` a `Supply` is linked to (via `maintenance_item_id`)
+  does not decrement the supply's own stock. (`MaintenanceItem.quantity_in_stock`
+  *is* now auto-decremented — see 2026-12-02 below.) Not yet decided whether
+  to extend the same auto-decrement to linked supplies, add a low-stock
+  alert instead, or leave it as-is.
