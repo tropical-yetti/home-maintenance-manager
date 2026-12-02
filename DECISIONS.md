@@ -1,0 +1,105 @@
+# Decision log
+
+Lightweight record of the project's architectural/structural decisions — not
+every detail, just the ones worth remembering the "why" behind. Newest entry
+goes at the bottom. Each entry: what was decided, and the reasoning behind it
+(including tradeoffs considered, if relevant). When a later decision reverses
+or supersedes an earlier one, add a new entry — don't rewrite history.
+
+## 2026-08-12 — Stack: FastAPI + SQLite backend, Docker Compose deploy
+
+FastAPI + SQLAlchemy + SQLite for the backend, deployed via Docker Compose
+(dev and prod variants). Chosen for a self-hosted single-instance home app
+(target: Unraid's Docker Compose plugin, not Kubernetes) — no need for a
+heavier DB server or orchestration.
+
+## 2026-08-12 — Domain model shape
+
+`Appliance` (name required, brand/model/description all optional),
+`MaintenanceItem` (SKU optional, interval in months), `Supply`,
+`ExtraordinaryMaintenance` (optionally references a replaced
+`MaintenanceItem`). Brand/model/SKU are optional specifically so the same
+model covers both branded appliances ("Vacuum cleaner" / "WAP Power Speed
+2000") and generic items with no manufacturer reference (a rug, a curtain).
+
+## 2026-08-12 — Python deps via uv; schema via Alembic migrations
+
+`uv` instead of pip/poetry for the backend. Alembic migrations instead of
+`Base.metadata.create_all()` on boot — needed for safe schema evolution once
+there's real data, not just a throwaway dev DB.
+
+## 2026-08-14 — Appliance manuals stored on disk, not in SQLite or S3
+
+Uploaded PDF manuals live on the filesystem (`backend/data/uploads/`,
+server-generated UUID filenames — never the user-supplied name) with only
+the original filename tracked in the DB. Rejected DB BLOBs (SQLite
+degrades with large blobs, harder to stream) and object storage like S3
+(unnecessary infra for a single self-hosted instance). The uploads
+directory already rides on the same Docker volume used for the SQLite file,
+so no extra compose configuration was needed.
+
+## 2026-08-14 — Frontend rewritten from React to Vue 3
+
+Full swap, not a parallel/coexisting setup — React was removed entirely
+once the Vue port was verified functionally equivalent (same CSS, same
+behavior, including the trickier bits like sorting and the dependent
+appliance → maintenance-item dropdown). Driven by the user's preference for
+Vue's perceived maintainability over React's.
+
+## 2026-08-14 — CORS and API-base: optimize for zero-config LAN access
+
+Backend CORS allows any private-LAN origin (192.168.x.x, 10.x.x.x,
+172.16-31.x.x, localhost) via a regex, on top of an explicit allow-list —
+not a wildcard `*`. The frontend's API client defaults to the page's own
+`window.location.hostname` on port 8000 instead of a hardcoded `localhost`.
+Together, this means opening the app from a phone on the same home network
+works with no manual configuration, without opening CORS to the public
+internet.
+
+## 2026-09-23 — Git history squashed before publishing to GitHub
+
+Before the first push to GitHub, the repo's history was rewritten to a
+single clean root commit starting at the Vue migration point — the earlier
+React-era history was dropped rather than published. Repo created private
+via `gh`.
+
+## 2026-09-23 — Docker bind mounts need `:Z` for SELinux-enforcing hosts
+
+`docker-compose.yml`'s dev bind mounts (`./backend:/app`, `./frontend:/app`)
+carry the `:Z` SELinux relabel suffix. Without it, Podman on an
+SELinux-enforcing host (Fedora/RHEL) can't execute `entrypoint.sh`
+("Permission denied") even though Unix permissions look fine — the backend
+then never starts, and the frontend's failed requests to it can look like a
+CORS/network error instead of the real cause. The suffix is a no-op on
+non-SELinux hosts (Docker Desktop, Ubuntu, Unraid), so it's safe to always
+have.
+
+## 2026-12-02 — CI added; pinned to Node 22 (not 20) for the frontend job
+
+GitHub Actions, two independent jobs (backend: `uv sync --locked` +
+`pytest`; frontend: `npm ci` + `vitest` + `build`). The frontend job
+initially targeted Node 20 to match the Docker base image, but GitHub's
+Node 20 runner hit a crash inside `undici` (unrelated to this project's
+code) that doesn't reproduce on Node 22 — switched to 22, which is also
+what's been used for all local verification throughout the project.
+
+## 2026-12-02 — Frontend test stack: Vitest 2.1.9 + @vue/test-utils
+
+Vitest pinned to the 2.x line (not latest 5.x) because 5.x requires Vite
+6/7/8 as a peer dependency, and this project's Vite is pinned to `^5.4.8`
+(see the deferred-upgrade entry below). 2.1.9 depends on `vite: ^5.0.0`,
+matching what's already installed.
+
+## Deferred / open
+
+- **Vite major upgrade (5 → 8)**: would resolve a moderate/high `npm audit`
+  advisory in esbuild's dev server (allows any site to read responses from
+  a locally running `vite dev` — dev-only, not shipped to production).
+  Deferred: it's a breaking multi-major jump, and the risk only applies
+  while `npm run dev` is actively running. Revisit if upgrading Vite
+  becomes necessary for another reason.
+- **`quantity_in_stock` fields** (on `MaintenanceItem` and `Supply`) are
+  fully wired through the API/UI but nothing automatically decrements them
+  when a maintenance is logged — today it's manual bookkeeping only. Not
+  yet decided whether to (a) auto-decrement on completion, (b) add a
+  low-stock alert on top of the manual value, or (c) leave it as-is.

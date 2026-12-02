@@ -9,6 +9,9 @@ maintenance events.
 - `backend/` — FastAPI + SQLAlchemy + SQLite
 - `frontend/` — Vue 3 (Vite)
 
+See [`DECISIONS.md`](DECISIONS.md) for the reasoning behind the project's
+architectural choices.
+
 ### Backend
 
 Dependencies are managed with [uv](https://docs.astral.sh/uv/).
