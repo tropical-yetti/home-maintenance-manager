@@ -37,9 +37,9 @@ context.configure(
 
 ```
 
-### 2.2 Enums Flexíveis (`native_enum=False`)
+### 2.2 Campos Enumerados como `String` Validada no Pydantic
 
-Para evitar recriações de tabela via *batch* sempre que uma nova categoria de ativo ou tipo de manutenção for adicionada, os campos enumerados no SQLAlchemy devem usar `Enum(..., native_enum=False)` (ou persistência como `String(40)`), delegando a validação estrita aos schemas **Pydantic** na camada da API.
+Para evitar recriações de tabela via *batch* sempre que uma nova categoria de ativo ou tipo de manutenção for adicionada, os campos enumerados (`category`, `status`, `plan_type`, `work_type`, etc.) são persistidos como `String(N)` simples no SQLAlchemy — sem `Enum` nativo do banco —, delegando a validação estrita dos valores permitidos aos schemas **Pydantic** (`Literal[...]` ou `enum.Enum` do Python) na camada da API. É o que a Seção 3 já assume em todos os campos classificatórios.
 
 ### 2.3 Concorrência e Integridade Referencial (`PRAGMA`)
 
@@ -68,10 +68,10 @@ Propriedades calculadas nos modelos SQLAlchemy (como `monthly_capex_provision` e
 
 ```text
 Location (1) ──< Asset (auto-relacionamento parent_id para sub-ativos)
-                   ├──< MaintenancePlan (1) ──< Supply (insumo padrão opcional)
+                   ├──< MaintenancePlan >──< MaintenancePlanSupply >── Supply (sugestão N:N)
                    └──< WorkOrder >── (opcional) MaintenancePlan
                           ├──> ServiceProvider (opcional)
-                          └──< WorkOrderSupplyUsage >── Supply
+                          └──< WorkOrderSupplyUsage >── Supply (consumo real N:N)
 
 ```
 
@@ -126,7 +126,6 @@ Define a rotina preventiva recorrente de um ativo.
 
 * `id`: `Integer` (PK)
 * `asset_id`: `Integer` (FK `assets.id`, obrigatório)
-* `default_supply_id`: `Integer` (FK `supplies.id`, nullable — insumo padrão sugerido ao concluir)
 * `plan_type`: `String(40)` (`preventive`, `inspection`)
 * `name`: `String(200)` (obrigatório)
 * `description`: `Text` (nullable)
@@ -137,7 +136,7 @@ Define a rotina preventiva recorrente de um ativo.
 
 * **Previsão Financeira (OPEX):**
 * `estimated_cost`: `Numeric(10, 2)` (nullable — custo total estimado de execução, incluindo mão de obra + peças)
-* `default_supply_quantity`: `Integer` (default `1`)
+* **Insumos sugeridos:** ver `MaintenancePlanSupply` (§3.5) — um plano pode sugerir vários insumos, não só um; a quantidade sugerida mora no vínculo, não no plano.
 
 
 * **Estado Derivado / Cache (atualizado a partir do último `WorkOrder` vinculado):**
@@ -170,14 +169,21 @@ Registro permanente e imutável de **toda intervenção realizada** em um ativo.
 * `notes`: `Text` (nullable)
 * `created_at`: `DateTime`
 
-### 3.5 `Supply` e `WorkOrderSupplyUsage` (Controle Real de Estoque)
+### 3.5 `Supply`, `MaintenancePlanSupply` e `WorkOrderSupplyUsage` (Controle Real de Estoque)
 
-* **`Supply`:** Mantém `id`, `name`, `sku`, `description`, `unit`, `quantity_in_stock` (`default=0`) e adiciona `unit_cost: Numeric(10, 2)` (nullable — para valorar o estoque e estimar custos de reposição). Remove `maintenance_item_id` para permitir que um mesmo insumo atenda a múltiplos planos.
+* **`Supply`:** Mantém `id`, `name`, `sku`, `description`, `unit`, `quantity_in_stock` (`default=0`) e adiciona `unit_cost: Numeric(10, 2)` (nullable — para valorar o estoque e estimar custos de reposição). Remove `maintenance_item_id` — o vínculo com planos deixa de ser direto (1 insumo → 1 item) e passa a ser N:N via `MaintenancePlanSupply`, já que um mesmo insumo pode servir a vários planos e um plano costuma sugerir mais de um insumo.
+* **`MaintenancePlanSupply` (Novo — tabela de junção, substitui o antigo `default_supply_id` único):**
+* `id`: `Integer` (PK)
+* `maintenance_plan_id`: `Integer` (FK `maintenance_plans.id`, cascade delete)
+* `supply_id`: `Integer` (FK `supplies.id`)
+* `default_quantity`: `Integer` (default `1` — quantidade sugerida ao abrir uma OS a partir deste plano)
 * **`WorkOrderSupplyUsage` (Novo):**
 * `id`: `Integer` (PK)
 * `work_order_id`: `Integer` (FK `work_orders.id`, cascade delete)
 * `supply_id`: `Integer` (FK `supplies.id`)
 * `quantity_used`: `Integer` (obrigatório — desconta a quantidade real de `Supply.quantity_in_stock` sem bloquear a gravação caso o saldo fique negativo ou zero).
+
+Como um `WorkOrder` pode ter quantas linhas de `WorkOrderSupplyUsage` forem necessárias — não só as sugeridas pelo plano via `MaintenancePlanSupply` —, isso cobre diretamente a prática comum de aproveitar uma manutenção (programada ou corretiva) para trocar outras peças além da prevista, e de registrar em `notes` a avaliação de desgaste de componentes vizinhos observados durante a intervenção, mesmo quando não são substituídos naquele momento.
 
 
 
@@ -212,7 +218,7 @@ $$\text{next\_due\_meter} = \text{last\_performed\_meter} + \text{interval\_mete
 3. **Classificação de Status (prevalece o critério mais crítico entre tempo e medidor):**
 * `unscheduled`: Nunca executado ($\text{last\_performed\_at} = \emptyset \land \text{last\_performed\_meter} = \emptyset$).
 * `overdue`: $\text{Data Atual} > \text{next\_due\_at}$ **ou** $\text{current\_meter} > \text{next\_due\_meter}$.
-* `due_soon`: Vence nos próximos $30\text{ dias}$ **ou** o saldo restante do medidor é inferior a $10\%$ do intervalo:
+* `due_soon`: Vence nos próximos $30\text{ dias}$ **ou** o saldo restante do medidor é inferior a $10\%$ do intervalo (revisão deliberada do limiar de 15 dias usado hoje no badge do Forecast em produção — a Fase 2 deve atualizar esse valor no código existente):
 
 $$\text{next\_due\_meter} - \text{current\_meter} \le 0{,}10 \times \text{interval\_meter}$$
 
@@ -220,7 +226,7 @@ $$\text{next\_due\_meter} - \text{current\_meter} \le 0{,}10 \times \text{interv
 * `ok`: Dentro do prazo.
 
 
-4. **Verificação de Estoque:** Se `default_supply_id` estiver vinculado e $\text{quantity\_in\_stock} < \text{default\_supply\_quantity}$, sinalizar alerta complementar `missing_supply`.
+4. **Verificação de Estoque:** Para cada insumo sugerido do plano via `MaintenancePlanSupply`, se $\text{quantity\_in\_stock} < \text{default\_quantity}$, sinalizar alerta complementar `missing_supply` (um plano pode ter mais de um insumo em falta simultaneamente).
 
 ### 4.2 Motor de Previsibilidade Financeira (`FinancialService`)
 
@@ -243,7 +249,7 @@ $$\text{OPEX}_{\text{prev}} = \sum_{j \in \text{Planos Ativos}} \frac{C_{\text{e
 
 Onde $C_{\text{efetivo}, j}$ segue a ordem de prioridade:
 1. $\text{estimated\_cost}_j$ do próprio plano, se preenchido;
-2. Média aritmética histórica de $\text{WorkOrder.cost}$ das execuções anteriores daquele plano;
+2. Média aritmética histórica de $\text{WorkOrder.cost}$ das execuções anteriores daquele plano **com** $\text{work\_type} = \text{preventive}$ — execuções corretivas vinculadas ao mesmo plano (ex.: troca antecipada por quebra) são excluídas desta média porque já entram integralmente no $\text{Buffer}_{\text{OPEX}}$ abaixo, evitando contar o mesmo gasto duas vezes;
 3. $0{,}00$ (sinalizando o item na interface como *"sem estimativa"* para não mascarar o orçamento).
 
 
@@ -281,7 +287,10 @@ $$P_{\text{vida}} = \frac{\text{Meses desde } \text{purchase\_date}}{\text{usefu
 $$I_{\text{fadiga}} = \frac{\sum_{k \in \text{Corretivas}_{12\text{m}}} \text{cost}_k}{V_{\text{base}}}$$
 
 
-* **Alerta de Substituição:** Disparado automaticamente quando $P_{\text{vida}} \ge 50\%$ **e** $I_{\text{fadiga}} \ge 0{,}30$ (alerta amarelo) ou $I_{\text{fadiga}} \ge 0{,}50$ (alerta crítico), recomendando avaliar a baixa do bem utilizando o Fundo de Reposição.
+* **Alerta de Substituição** — as duas condições abaixo são independentes entre si, para que um bem ainda novo mas com fadiga corretiva alta (um "limão") não deixe de ser alertado só por não ter atingido 50% da vida útil:
+* **Amarelo:** $P_{\text{vida}} \ge 50\%$ **e** $I_{\text{fadiga}} \ge 0{,}30$.
+* **Crítico:** $I_{\text{fadiga}} \ge 0{,}50$, independentemente de $P_{\text{vida}}$.
+* Em ambos os casos, o alerta recomenda avaliar a baixa do bem utilizando o Fundo de Reposição.
 
 ---
 
@@ -340,11 +349,12 @@ Cada fase abaixo é autocontida, testável e mantém a aplicação 100% funciona
 * **Objetivo:** Substituir a estrutura centrada apenas em eletrodomésticos pela estrutura de ativos gerais e histórico unificado, aplicando as configurações de estabilidade do SQLite.
 * **Tarefas:**
 * Configurar `render_as_batch=True` no `alembic/env.py` e os `PRAGMA` (`WAL`, `foreign_keys=ON`, `busy_timeout`) no `database.py`.
-* Criar modelos `Location`, `Asset`, `MaintenancePlan`, `WorkOrder`, `WorkOrderSupplyUsage` e `ServiceProvider` usando `native_enum=False`.
+* Criar modelos `Location`, `Asset`, `MaintenancePlan`, `MaintenancePlanSupply`, `WorkOrder`, `WorkOrderSupplyUsage` e `ServiceProvider`, com os campos classificatórios como `String(N)` validados no Pydantic (ver §2.2).
 * Escrever **migração Alembic com script de dados**:
 1. Migrar registros de `appliances` para `assets` (`category='appliance'`, `useful_life_months = useful_life_years * 12`).
 2. Migrar `maintenance_items` para `maintenance_plans` e `extraordinary_maintenances` para `work_orders` (`work_type='corrective'`).
 3. Para cada `MaintenancePlan` que já possua `last_performed_at`, gerar um `WorkOrder` retroativo (`work_type='preventive'`, `cost=0`, `notes='Histórico migrado'`) para preservar a linha do tempo.
+4. Testar a migração completa (schema + script de dados) contra uma cópia de backup do banco de produção antes de aplicá-la ao arquivo real, dado o caráter irreversível desta etapa.
 
 
 * Atualizar schemas Pydantic (expondo propriedades calculadas) e rotas CRUD (`/api/assets`, `/api/locations`, `/api/providers`, `/api/work-orders`).
