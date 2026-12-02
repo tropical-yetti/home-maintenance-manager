@@ -50,6 +50,7 @@ Requires Node.js (18+).
 cd frontend
 npm install
 npm run dev
+npm run test   # run the test suite (Vitest + @vue/test-utils)
 ```
 
 App: http://localhost:5173 (expects the backend running on port 8000). By

@@ -15,7 +15,15 @@ covers things specific to the Vue implementation.
 - `src/pages/*.vue` — one per route
 - `src/style.css` — plain CSS, no build-step coupling
 
-## Not yet done
+## Tests
 
-- No automated tests for the frontend (the backend has a pytest suite;
-  consider adding component/e2e tests here too)
+```bash
+npm run test
+```
+
+Vitest + `@vue/test-utils`, jsdom environment (`tests/`, one file per
+source file). `api/client.js` and `composables/useForecast.js` are unit
+tested directly; every page and `App.vue` are mounted with `api` (and
+`useForecast` where relevant) mocked via `vi.mock`, driving real DOM
+events (`setValue`, `trigger("click")`, file input changes) rather than
+calling internal functions directly.
