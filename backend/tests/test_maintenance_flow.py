@@ -509,3 +509,102 @@ def test_deleting_extraordinary_maintenance_returns_stock():
 
     assert response.status_code == 204
     assert client.get(f"/api/maintenance-items/{item['id']}").json()["quantity_in_stock"] == 2
+
+
+def test_sqlite_foreign_keys_pragma_is_enabled():
+    from app.database import engine
+
+    with engine.connect() as conn:
+        result = conn.exec_driver_sql("PRAGMA foreign_keys").scalar()
+    assert result == 1
+
+
+def test_deleting_maintenance_item_detaches_linked_supply_instead_of_erroring():
+    appliance = client.post("/api/appliances", json={"name": "Water heater"}).json()
+    item = client.post(
+        "/api/maintenance-items",
+        json={
+            "appliance_id": appliance["id"],
+            "sku": None,
+            "name": "Anode rod replacement",
+            "description": None,
+            "interval_months": 24,
+        },
+    ).json()
+    supply = client.post(
+        "/api/supplies",
+        json={
+            "name": "Anode rod",
+            "sku": None,
+            "description": None,
+            "unit": "unit",
+            "quantity_in_stock": 3,
+            "maintenance_item_id": item["id"],
+        },
+    ).json()
+
+    response = client.delete(f"/api/maintenance-items/{item['id']}")
+
+    assert response.status_code == 204
+    assert client.get(f"/api/supplies/{supply['id']}").json()["maintenance_item_id"] is None
+
+
+def test_deleting_maintenance_item_detaches_extraordinary_maintenance_reference():
+    appliance = client.post("/api/appliances", json={"name": "Dishwasher"}).json()
+    item = client.post(
+        "/api/maintenance-items",
+        json={
+            "appliance_id": appliance["id"],
+            "sku": None,
+            "name": "Seal replacement",
+            "description": None,
+            "interval_months": 18,
+        },
+    ).json()
+    entry = client.post(
+        "/api/extraordinary-maintenances",
+        json={
+            "appliance_id": appliance["id"],
+            "performed_at": "2026-08-10",
+            "description": "Seal failed early",
+            "replaced_maintenance_item_id": item["id"],
+            "notes": None,
+        },
+    ).json()
+
+    response = client.delete(f"/api/maintenance-items/{item['id']}")
+
+    assert response.status_code == 204
+    reloaded = client.get("/api/extraordinary-maintenances").json()
+    reloaded_entry = next(e for e in reloaded if e["id"] == entry["id"])
+    assert reloaded_entry["replaced_maintenance_item_id"] is None
+
+
+def test_deleting_appliance_detaches_linked_supply_instead_of_erroring():
+    appliance = client.post("/api/appliances", json={"name": "Air conditioner"}).json()
+    item = client.post(
+        "/api/maintenance-items",
+        json={
+            "appliance_id": appliance["id"],
+            "sku": None,
+            "name": "Filter cleaning",
+            "description": None,
+            "interval_months": 3,
+        },
+    ).json()
+    supply = client.post(
+        "/api/supplies",
+        json={
+            "name": "Filter",
+            "sku": None,
+            "description": None,
+            "unit": "unit",
+            "quantity_in_stock": 2,
+            "maintenance_item_id": item["id"],
+        },
+    ).json()
+
+    response = client.delete(f"/api/appliances/{appliance['id']}")
+
+    assert response.status_code == 204
+    assert client.get(f"/api/supplies/{supply['id']}").json()["maintenance_item_id"] is None
