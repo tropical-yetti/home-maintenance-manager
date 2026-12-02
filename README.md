@@ -64,6 +64,18 @@ Requires Docker (or another Compose-compatible engine) and the Compose
 plugin. Both Dockerfiles and `docker-compose.yml` were built and
 smoke-tested with Podman during development.
 
+On an SELinux-enforcing host (Fedora/RHEL/CentOS — common when using
+`podman compose` instead of `dockerd`), the dev bind mounts need the `:Z`
+suffix already present in `docker-compose.yml` — without it the backend
+container fails at startup (`entrypoint.sh: Permission denied`) even though
+Unix file permissions look correct, which then makes the frontend's failed
+requests to it look like a CORS/network error in the browser. If you ever
+see that, also check for stray `backend/**/__pycache__` directories created
+by a container running as root on a previous run — they can block SELinux
+from relabeling the mount on the next `up`; remove them with
+`podman unshare rm -rf backend/**/__pycache__` (or plain `rm -rf` if they're
+owned by your own user).
+
 **Development** (hot-reload for both services, bind-mounts the source dirs):
 
 ```bash

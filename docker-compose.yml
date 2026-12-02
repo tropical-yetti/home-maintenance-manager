@@ -1,3 +1,11 @@
+# The :Z suffix on bind mounts below asks Podman/Docker to relabel the host
+# directory for SELinux (Fedora/RHEL/CentOS hosts, e.g. running this via
+# `podman compose` instead of dockerd). Without it, on an SELinux-enforcing host,
+# the container can't even execute entrypoint.sh ("Permission denied") despite
+# correct Unix file permissions — the backend then never starts, and the
+# frontend's failed requests to it can look like a CORS/network error in the
+# browser. It's a no-op (silently ignored) on non-SELinux hosts, so it's safe to
+# always have.
 services:
   backend:
     build:
@@ -9,7 +17,7 @@ services:
       DATABASE_URL: sqlite:///data/maintenance.db
       CORS_ORIGINS: http://localhost:5173
     volumes:
-      - ./backend:/app
+      - ./backend:/app:Z
       - backend_venv:/app/.venv
       - backend_data:/app/data
 
@@ -23,7 +31,7 @@ services:
     # whatever host it was itself loaded from (localhost, a LAN IP, ...). Set this
     # explicitly only if the backend is reachable at a different host/port than that.
     volumes:
-      - ./frontend:/app
+      - ./frontend:/app:Z
       - frontend_node_modules:/app/node_modules
     depends_on:
       - backend
