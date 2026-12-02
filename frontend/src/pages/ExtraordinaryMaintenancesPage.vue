@@ -54,11 +54,16 @@ const itemsForAppliance = computed(() =>
 
 // Changing the appliance invalidates whatever replaced-item was picked for the
 // previous appliance, matching the React version's combined onChange behavior.
+// flush: "sync" matters here: handleEdit() below sets appliance_id and then
+// replaced_maintenance_item_id in the same synchronous block. With the default
+// deferred flush, this watcher would run after handleEdit finishes and wipe out
+// the replaced_maintenance_item_id it had just set.
 watch(
   () => form.appliance_id,
   () => {
     form.replaced_maintenance_item_id = "";
-  }
+  },
+  { flush: "sync" }
 );
 
 function resetForm() {
