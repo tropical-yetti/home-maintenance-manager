@@ -123,6 +123,24 @@ validation) since appliances already registered won't have this information
 on hand, and a user may know only some of it (e.g. the purchase date but not
 what it cost).
 
+## 2026-12-02 — Phases in `PLAN.md` are milestones, not PRs; no pre-migration backup for now
+
+Two process decisions for executing the CMMS/EAM roadmap in `PLAN.md`:
+
+1. **A phase is a milestone, not a single PR.** Each phase should be broken
+   into smaller, incremental PRs whenever that makes sense (e.g. SQLite
+   hardening as its own PR, separate from the new CMMS models, separate
+   from the data-migration script) — this is now the project's standing
+   practice going forward, not a one-off for this plan.
+2. **Dropped the "backup before migrating" step** originally listed under
+   Fase 1. The app isn't in production yet, so there's no real data at
+   risk from an irreversible migration. Revisit once there is.
+
+The corollary of (1) is to resolve known technical gaps immediately as
+small, self-contained PRs rather than deferring them and risking a
+"foreseeable surprise" later mid-feature — e.g. the SQLite hardening PR
+that followed this decision.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the
