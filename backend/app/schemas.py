@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -11,6 +12,9 @@ class ApplianceBase(BaseModel):
     brand: str | None = None
     model: str | None = None
     description: str | None = None
+    purchase_value: Decimal | None = None
+    purchase_date: date | None = None
+    useful_life_years: int | None = None
 
 
 class ApplianceCreate(ApplianceBase):

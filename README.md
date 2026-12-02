@@ -138,7 +138,10 @@ baked in at build time) explicitly instead of relying on the LAN defaults.
 
 - **Appliance** — name (required), brand/model (optional), free-text
   description (optional). Covers both branded appliances ("Vacuum cleaner" /
-  "WAP Power Speed 2000") and generic items with no brand ("Rug").
+  "WAP Power Speed 2000") and generic items with no brand ("Rug"). Also
+  tracks purchase value, purchase date, and useful life in years (all
+  optional) — not used for anything yet, but laid in ahead of a future
+  depreciation feature.
 - **Maintenance item** — a recurring maintenance task for an appliance: SKU
   (optional), name, description, interval in months. Covers both
   part-specific tasks ("Filter replacement", SKU `ABC123`, 12 months) and

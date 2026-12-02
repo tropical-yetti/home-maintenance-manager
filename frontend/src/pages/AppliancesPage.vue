@@ -2,7 +2,15 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import { api } from "../api/client.js";
 
-const emptyForm = { name: "", brand: "", model: "", description: "" };
+const emptyForm = {
+  name: "",
+  brand: "",
+  model: "",
+  description: "",
+  purchase_value: "",
+  purchase_date: "",
+  useful_life_years: "",
+};
 
 const appliances = ref([]);
 const form = reactive({ ...emptyForm });
@@ -56,6 +64,9 @@ async function handleSubmit() {
     brand: form.brand || null,
     model: form.model || null,
     description: form.description || null,
+    purchase_value: form.purchase_value === "" ? null : form.purchase_value,
+    purchase_date: form.purchase_date || null,
+    useful_life_years: form.useful_life_years === "" ? null : Number(form.useful_life_years),
   };
   try {
     let applianceId = editingId.value;
@@ -79,6 +90,9 @@ function handleEdit(appliance) {
   form.brand = appliance.brand || "";
   form.model = appliance.model || "";
   form.description = appliance.description || "";
+  form.purchase_value = appliance.purchase_value ?? "";
+  form.purchase_date = appliance.purchase_date || "";
+  form.useful_life_years = appliance.useful_life_years ?? "";
   instructionManualFile.value = null;
   serviceManualFile.value = null;
   fileInputResetKey.value++;
@@ -118,6 +132,14 @@ function brandModel(a) {
   return [a.brand, a.model].filter(Boolean).join(" / ") || "—";
 }
 
+function purchaseInfo(a) {
+  const parts = [];
+  if (a.purchase_value != null) parts.push(Number(a.purchase_value).toFixed(2));
+  if (a.purchase_date) parts.push(a.purchase_date);
+  if (a.useful_life_years != null) parts.push(`${a.useful_life_years}y`);
+  return parts.join(" • ") || "—";
+}
+
 // disposition "inline" opens the PDF in the browser's own viewer (new tab);
 // "attachment" forces a save-as download instead.
 function manualUrl(applianceId, manualType, disposition = "inline") {
@@ -152,6 +174,20 @@ function manualUrl(applianceId, manualType, disposition = "inline") {
             v-model="form.description"
             placeholder="e.g. dimensions, compatible models, location"
           />
+        </div>
+        <div class="form-grid" style="margin-bottom: 0.75rem">
+          <div class="field">
+            <label>Purchase value (optional)</label>
+            <input v-model="form.purchase_value" type="number" step="0.01" min="0" />
+          </div>
+          <div class="field">
+            <label>Purchase date (optional)</label>
+            <input v-model="form.purchase_date" type="date" />
+          </div>
+          <div class="field">
+            <label>Useful life, in years (optional)</label>
+            <input v-model="form.useful_life_years" type="number" step="1" min="0" />
+          </div>
         </div>
         <div class="form-grid" style="margin-bottom: 0.75rem">
           <div class="field">
@@ -210,6 +246,7 @@ function manualUrl(applianceId, manualType, disposition = "inline") {
               <th>Name</th>
               <th>Brand / Model</th>
               <th>Description</th>
+              <th>Purchase</th>
               <th>Manuals</th>
               <th></th>
             </tr>
@@ -219,6 +256,7 @@ function manualUrl(applianceId, manualType, disposition = "inline") {
               <td>{{ a.name }}</td>
               <td class="muted">{{ brandModel(a) }}</td>
               <td class="muted">{{ a.description || "—" }}</td>
+              <td class="muted">{{ purchaseInfo(a) }}</td>
               <td>
                 <div class="row-actions">
                   <template v-if="a.instruction_manual_original_name">

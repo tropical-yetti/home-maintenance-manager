@@ -16,6 +16,46 @@ def test_appliance_without_brand_model():
     assert body["model"] is None
 
 
+def test_appliance_without_financial_fields_defaults_to_none():
+    response = client.post("/api/appliances", json={"name": "Rug"})
+    assert response.status_code == 201
+    body = response.json()
+    assert body["purchase_value"] is None
+    assert body["purchase_date"] is None
+    assert body["useful_life_years"] is None
+
+
+def test_appliance_financial_fields_round_trip():
+    response = client.post(
+        "/api/appliances",
+        json={
+            "name": "Refrigerator",
+            "brand": "Brastemp",
+            "purchase_value": "3499.90",
+            "purchase_date": "2024-03-15",
+            "useful_life_years": 10,
+        },
+    )
+    assert response.status_code == 201
+    body = response.json()
+    assert body["purchase_value"] == "3499.90"
+    assert body["purchase_date"] == "2024-03-15"
+    assert body["useful_life_years"] == 10
+
+    updated = client.put(
+        f"/api/appliances/{body['id']}",
+        json={
+            "name": "Refrigerator",
+            "brand": "Brastemp",
+            "purchase_value": "3599.00",
+            "purchase_date": "2024-03-15",
+            "useful_life_years": 12,
+        },
+    ).json()
+    assert updated["purchase_value"] == "3599.00"
+    assert updated["useful_life_years"] == 12
+
+
 def test_maintenance_item_forecast_and_completion():
     appliance = client.post(
         "/api/appliances",

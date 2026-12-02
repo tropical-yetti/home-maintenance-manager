@@ -1,7 +1,8 @@
 from datetime import date, datetime
+from decimal import Decimal
 
 from dateutil.relativedelta import relativedelta
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Date, DateTime, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -23,6 +24,12 @@ class Appliance(Base):
     )
     service_manual_filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
     service_manual_original_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # For future depreciation calculations (straight-line: purchase_value / useful_life_years,
+    # adjusted for age since purchase_date). All optional since this is retrofitted onto
+    # appliances that may already be registered without this information on hand.
+    purchase_value: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
+    purchase_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    useful_life_years: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     maintenance_items: Mapped[list["MaintenanceItem"]] = relationship(

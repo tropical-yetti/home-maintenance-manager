@@ -15,6 +15,9 @@ function sampleAppliance(overrides = {}) {
     brand: "Consul",
     model: "Facilite",
     description: "Front load",
+    purchase_value: null,
+    purchase_date: null,
+    useful_life_years: null,
     instruction_manual_original_name: null,
     service_manual_original_name: null,
     ...overrides,
@@ -75,6 +78,9 @@ describe("AppliancesPage", () => {
       brand: null,
       model: null,
       description: null,
+      purchase_value: null,
+      purchase_date: null,
+      useful_life_years: null,
     });
     expect(api.upload).not.toHaveBeenCalled();
     expect(api.get).toHaveBeenCalledTimes(2); // initial load + reload after create
@@ -87,11 +93,68 @@ describe("AppliancesPage", () => {
 
     await formInputs(wrapper)[0].setValue("Dryer");
     const file = new File(["pdf"], "manual.pdf", { type: "application/pdf" });
-    await setFileInput(formInputs(wrapper)[3], file); // first file input = instruction manual
+    await setFileInput(formInputs(wrapper)[6], file); // first file input = instruction manual
     await wrapper.find("form").trigger("submit.prevent");
     await flushPromises();
 
     expect(api.upload).toHaveBeenCalledWith("/appliances/9/manuals/instruction", file);
+  });
+
+  it("creates an appliance with purchase value/date/useful life", async () => {
+    const wrapper = await mountWithAppliances([]);
+    api.post.mockResolvedValue({ id: 9 });
+
+    const inputs = formInputs(wrapper);
+    await inputs[0].setValue("Refrigerator");
+    await inputs[3].setValue("3499.90"); // purchase value
+    await inputs[4].setValue("2024-03-15"); // purchase date
+    await inputs[5].setValue("10"); // useful life years
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+
+    expect(api.post).toHaveBeenCalledWith("/appliances", {
+      name: "Refrigerator",
+      brand: null,
+      model: null,
+      description: null,
+      purchase_value: 3499.9,
+      purchase_date: "2024-03-15",
+      useful_life_years: 10,
+    });
+  });
+
+  it("lists appliances showing purchase info, falling back to '—'", async () => {
+    const wrapper = await mountWithAppliances([
+      sampleAppliance({
+        purchase_value: "3499.9",
+        purchase_date: "2024-03-15",
+        useful_life_years: 10,
+      }),
+      sampleAppliance({ id: 2, name: "Rug" }),
+    ]);
+
+    const rows = wrapper.findAll("tbody tr");
+    expect(rows[0].text()).toContain("3499.90");
+    expect(rows[0].text()).toContain("2024-03-15");
+    expect(rows[0].text()).toContain("10y");
+    expect(rows[1].text()).toContain("—");
+  });
+
+  it("entering edit mode pre-fills the purchase fields", async () => {
+    const wrapper = await mountWithAppliances([
+      sampleAppliance({
+        purchase_value: "3499.9",
+        purchase_date: "2024-03-15",
+        useful_life_years: 10,
+      }),
+    ]);
+
+    await wrapper.find("tbody button").trigger("click"); // Edit
+
+    const inputs = formInputs(wrapper);
+    expect(inputs[3].element.value).toBe("3499.9");
+    expect(inputs[4].element.value).toBe("2024-03-15");
+    expect(inputs[5].element.value).toBe("10");
   });
 
   it("entering edit mode pre-fills the form and shows the current manual", async () => {
@@ -123,6 +186,9 @@ describe("AppliancesPage", () => {
       brand: "Consul",
       model: "Facilite",
       description: "Front load",
+      purchase_value: null,
+      purchase_date: null,
+      useful_life_years: null,
     });
     expect(api.post).not.toHaveBeenCalled();
   });

@@ -111,7 +111,23 @@ unit. Plain `log-completion` calls don't need this since there's no
 edit/delete path for them — each call is its own one-shot event, matching
 how `last_performed_at` already behaves.
 
+## 2026-12-02 — Appliance financial fields, ahead of future depreciation
+
+`Appliance` gained three optional fields: `purchase_value` (`Numeric(10,2)`),
+`purchase_date`, and `useful_life_years`. None are used for any calculation
+yet — they exist purely to start capturing the data now, so that a future
+depreciation feature (straight-line: `purchase_value / useful_life_years`,
+adjusted for age since `purchase_date`) doesn't need a retroactive backfill
+from users. All three are optional and independent (no cross-field
+validation) since appliances already registered won't have this information
+on hand, and a user may know only some of it (e.g. the purchase date but not
+what it cost).
+
 ## Deferred / open
+
+- **Depreciation calculation itself** is not implemented — only the
+  `purchase_value`/`purchase_date`/`useful_life_years` fields that will
+  eventually feed it (see entry above). No formula, no UI for it yet.
 
 - **Vite major upgrade (5 → 8)**: would resolve a moderate/high `npm audit`
   advisory in esbuild's dev server (allows any site to read responses from
