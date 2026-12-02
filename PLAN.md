@@ -342,7 +342,7 @@ O frontend em Vue 3 deve ser projetado sob a diretriz **Mobile-First para Opera�
 
 ## 6. Roadmap de Desenvolvimento (Fases Incrementais)
 
-Cada fase abaixo é autocontida, testável e mantém a aplicação 100% funcional após cada entrega.
+Cada fase abaixo é autocontida, testável e mantém a aplicação 100% funcional após cada entrega. Fase é um **milestone**, não um PR único: cada fase deve ser quebrada em PRs menores e incrementais sempre que fizer sentido (ex.: blindagem do banco separada da criação dos modelos, separada do script de dados) — essa é a prática padrão do projeto a partir de agora, não uma exceção desta fase.
 
 ### Fase 1: Migração do Núcleo de Dados e Blindagem SQLite (Backend)
 
@@ -354,7 +354,8 @@ Cada fase abaixo é autocontida, testável e mantém a aplicação 100% funciona
 1. Migrar registros de `appliances` para `assets` (`category='appliance'`, `useful_life_months = useful_life_years * 12`).
 2. Migrar `maintenance_items` para `maintenance_plans` e `extraordinary_maintenances` para `work_orders` (`work_type='corrective'`).
 3. Para cada `MaintenancePlan` que já possua `last_performed_at`, gerar um `WorkOrder` retroativo (`work_type='preventive'`, `cost=0`, `notes='Histórico migrado'`) para preservar a linha do tempo.
-4. Testar a migração completa (schema + script de dados) contra uma cópia de backup do banco de produção antes de aplicá-la ao arquivo real, dado o caráter irreversível desta etapa.
+
+(Sem necessidade de backup prévio: o ambiente ainda não está em produção. Revisitar esse passo quando houver dados reais em jogo.)
 
 
 * Atualizar schemas Pydantic (expondo propriedades calculadas) e rotas CRUD (`/api/assets`, `/api/locations`, `/api/providers`, `/api/work-orders`).
