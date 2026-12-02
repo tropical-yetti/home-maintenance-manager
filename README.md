@@ -10,7 +10,9 @@ maintenance events.
 - `frontend/` — Vue 3 (Vite)
 
 See [`DECISIONS.md`](DECISIONS.md) for the reasoning behind the project's
-architectural choices.
+architectural choices, and [`PLAN.md`](PLAN.md) for the in-progress roadmap
+evolving this into a lightweight domestic CMMS/EAM (assets beyond
+appliances, work orders, cost/budget forecasting).
 
 ### Backend
 
@@ -154,4 +156,11 @@ baked in at build time) explicitly instead of relying on the LAN defaults.
   currently an in-app dashboard, no email/push yet).
 - **Extraordinary maintenance** — unscheduled maintenance event tied to an
   appliance, optionally referencing a maintenance item it replaced.
+
+This model is the current, shipped state. [`PLAN.md`](PLAN.md) describes
+where it's headed — generalizing `Appliance` into `Asset` (covering
+installations/structures, not just appliances), unifying maintenance
+history into `WorkOrder`s, and adding cost tracking for budget
+forecasting — rolled out as a series of smaller PRs rather than a single
+rewrite.
 
