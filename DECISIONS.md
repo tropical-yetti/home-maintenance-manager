@@ -123,6 +123,35 @@ validation) since appliances already registered won't have this information
 on hand, and a user may know only some of it (e.g. the purchase date but not
 what it cost).
 
+## 2026-12-02 — SQLite hardening: WAL, real FK enforcement, batch migrations
+
+First slice of `PLAN.md`'s CMMS/EAM evolution (Fase 1), split out as its own
+PR per the new standing practice of breaking phases into smaller PRs instead
+of one per milestone. `database.py` now sets `PRAGMA journal_mode=WAL`,
+`PRAGMA foreign_keys=ON`, and `PRAGMA busy_timeout=5000` on every new SQLite
+connection; `alembic/env.py` runs with `render_as_batch=True` in both
+online/offline modes, since SQLite can't do most `ALTER TABLE` operations
+(dropping a column, adding a constrained FK) without rebuilding the table.
+
+Turning on `foreign_keys=ON` is a real behavior change, not a no-op: SQLite
+ignores declared FKs by default, so two call sites were silently leaving
+dangling references — deleting a `MaintenanceItem` while a `Supply` still
+pointed at it via `maintenance_item_id`, or while an
+`ExtraordinaryMaintenance` still pointed at it via
+`replaced_maintenance_item_id` (directly, or indirectly by deleting its
+`Appliance`, which cascades to its `MaintenanceItem`s). Both would now fail
+with an `IntegrityError` instead. Fixed by detaching those references
+(setting the FK column to `NULL`) before the delete, in
+`maintenance_items.detach_dangling_references`, reused from both
+`delete_maintenance_item` and `delete_appliance` — `Supply` and
+`ExtraordinaryMaintenance` rows are historical/standalone records and should
+survive losing the item they used to reference.
+
+Added `tests/test_migrations.py`, which runs `alembic upgrade head` as a
+real subprocess against a throwaway SQLite file — the rest of the suite
+builds its schema straight from the models (`conftest.py`), so nothing else
+would have caught a broken migration chain.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the

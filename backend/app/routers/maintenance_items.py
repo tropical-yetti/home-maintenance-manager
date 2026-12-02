@@ -7,6 +7,20 @@ from ..database import get_db
 router = APIRouter(prefix="/api/maintenance-items", tags=["maintenance-items"])
 
 
+def detach_dangling_references(item_id: int, db: Session):
+    """Before a MaintenanceItem is deleted (directly, or via its appliance cascading),
+    null out any Supply/ExtraordinaryMaintenance rows still pointing to it. Both are
+    historical/standalone records and should survive losing the item they referenced —
+    and with PRAGMA foreign_keys=ON, leaving a dangling reference would make the delete
+    fail outright instead of just going unnoticed."""
+    db.query(models.Supply).filter(models.Supply.maintenance_item_id == item_id).update(
+        {"maintenance_item_id": None}
+    )
+    db.query(models.ExtraordinaryMaintenance).filter(
+        models.ExtraordinaryMaintenance.replaced_maintenance_item_id == item_id
+    ).update({"replaced_maintenance_item_id": None})
+
+
 @router.get("", response_model=list[schemas.MaintenanceItem])
 def list_maintenance_items(appliance_id: int | None = None, db: Session = Depends(get_db)):
     query = db.query(models.MaintenanceItem)
@@ -57,6 +71,7 @@ def delete_maintenance_item(item_id: int, db: Session = Depends(get_db)):
     item = db.get(models.MaintenanceItem, item_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Maintenance item not found")
+    detach_dangling_references(item_id, db)
     db.delete(item)
     db.commit()
 

@@ -14,6 +14,7 @@ from ..storage import (
     manual_path,
     save_manual,
 )
+from .maintenance_items import detach_dangling_references
 
 router = APIRouter(prefix="/api/appliances", tags=["appliances"])
 
@@ -64,6 +65,12 @@ def delete_appliance(appliance_id: int, db: Session = Depends(get_db)):
     appliance = db.get(models.Appliance, appliance_id)
     if appliance is None:
         raise HTTPException(status_code=404, detail="Appliance not found")
+    # Deleting the appliance cascades to its own maintenance items (ORM-level
+    # cascade="all, delete-orphan"), but a Supply or another appliance's
+    # ExtraordinaryMaintenance can still reference one of those items — detach those
+    # references first so the cascade doesn't fail under PRAGMA foreign_keys=ON.
+    for item in appliance.maintenance_items:
+        detach_dangling_references(item.id, db)
     if appliance.instruction_manual_filename:
         delete_manual(appliance.instruction_manual_filename)
     if appliance.service_manual_filename:
