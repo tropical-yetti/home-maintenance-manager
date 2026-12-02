@@ -56,6 +56,43 @@ def test_appliance_financial_fields_round_trip():
     assert updated["useful_life_years"] == 12
 
 
+def test_appliance_residual_value_defaults_to_zero_and_capex_fields_are_optional():
+    response = client.post("/api/appliances", json={"name": "Rug"})
+    assert response.status_code == 201
+    body = response.json()
+    assert body["residual_value"] == "0.00"
+    assert body["warranty_expiry_date"] is None
+    assert body["replacement_value"] is None
+
+
+def test_appliance_capex_fields_round_trip():
+    response = client.post(
+        "/api/appliances",
+        json={
+            "name": "Water heater",
+            "warranty_expiry_date": "2027-06-01",
+            "replacement_value": "1200.00",
+            "residual_value": "50.00",
+        },
+    )
+    assert response.status_code == 201
+    body = response.json()
+    assert body["warranty_expiry_date"] == "2027-06-01"
+    assert body["replacement_value"] == "1200.00"
+    assert body["residual_value"] == "50.00"
+
+    updated = client.put(
+        f"/api/appliances/{body['id']}",
+        json={
+            "name": "Water heater",
+            "warranty_expiry_date": "2027-06-01",
+            "replacement_value": "1350.00",
+            "residual_value": "50.00",
+        },
+    ).json()
+    assert updated["replacement_value"] == "1350.00"
+
+
 def test_maintenance_item_forecast_and_completion():
     appliance = client.post(
         "/api/appliances",
