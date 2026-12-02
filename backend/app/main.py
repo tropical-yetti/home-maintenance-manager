@@ -7,7 +7,9 @@ from .routers import (
     appliances,
     extraordinary_maintenances,
     forecast,
+    locations,
     maintenance_items,
+    service_providers,
     supplies,
 )
 
@@ -49,6 +51,8 @@ app.include_router(maintenance_items.router)
 app.include_router(supplies.router)
 app.include_router(forecast.router)
 app.include_router(extraordinary_maintenances.router)
+app.include_router(locations.router)
+app.include_router(service_providers.router)
 
 
 @app.get("/api/health")
