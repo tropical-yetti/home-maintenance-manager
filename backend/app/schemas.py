@@ -125,3 +125,52 @@ class ExtraordinaryMaintenance(ExtraordinaryMaintenanceBase):
 
     id: int
     created_at: datetime
+
+
+# ---------- Location ----------
+
+
+class LocationBase(BaseModel):
+    name: str
+    parent_location_id: int | None = None
+
+
+class LocationCreate(LocationBase):
+    pass
+
+
+class LocationUpdate(LocationBase):
+    pass
+
+
+class Location(LocationBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime
+
+
+# ---------- ServiceProvider ----------
+
+
+class ServiceProviderBase(BaseModel):
+    name: str
+    specialty: str | None = None
+    phone: str | None = None
+    email: str | None = None
+    notes: str | None = None
+
+
+class ServiceProviderCreate(ServiceProviderBase):
+    pass
+
+
+class ServiceProviderUpdate(ServiceProviderBase):
+    pass
+
+
+class ServiceProvider(ServiceProviderBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime
