@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .routers import (
-    appliances,
+    assets,
     extraordinary_maintenances,
     forecast,
     locations,
@@ -46,7 +46,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(appliances.router)
+app.include_router(assets.router)
 app.include_router(maintenance_items.router)
 app.include_router(supplies.router)
 app.include_router(forecast.router)

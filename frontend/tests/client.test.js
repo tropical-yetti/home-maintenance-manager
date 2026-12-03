@@ -43,7 +43,7 @@ describe("api client", () => {
     fetchMock.mockResolvedValue(mockResponse({ json: async () => [{ id: 1 }] }));
     const { api } = await import("../src/api/client.js");
 
-    const result = await api.get("/appliances");
+    const result = await api.get("/assets");
 
     expect(result).toEqual([{ id: 1 }]);
     const [, options] = fetchMock.mock.calls[0];
@@ -55,7 +55,7 @@ describe("api client", () => {
     fetchMock.mockResolvedValue(mockResponse({ json: async () => ({ id: 1 }) }));
     const { api } = await import("../src/api/client.js");
 
-    await api.post("/appliances", { name: "Fridge" });
+    await api.post("/assets", { name: "Fridge" });
 
     const [, options] = fetchMock.mock.calls[0];
     expect(options.method).toBe("POST");
@@ -66,7 +66,7 @@ describe("api client", () => {
     fetchMock.mockResolvedValue(mockResponse({ json: async () => ({ id: 1 }) }));
     const { api } = await import("../src/api/client.js");
 
-    await api.put("/appliances/1", { name: "Fridge" });
+    await api.put("/assets/1", { name: "Fridge" });
 
     const [, options] = fetchMock.mock.calls[0];
     expect(options.method).toBe("PUT");
@@ -84,7 +84,7 @@ describe("api client", () => {
     );
     const { api } = await import("../src/api/client.js");
 
-    const result = await api.del("/appliances/1");
+    const result = await api.del("/assets/1");
 
     const [, options] = fetchMock.mock.calls[0];
     expect(options.method).toBe("DELETE");
@@ -97,7 +97,7 @@ describe("api client", () => {
     );
     const { api } = await import("../src/api/client.js");
 
-    await expect(api.get("/appliances/999")).rejects.toThrow("Not found");
+    await expect(api.get("/assets/999")).rejects.toThrow("Not found");
   });
 
   it("falls back to a generic message when the error response has no JSON body", async () => {
@@ -112,7 +112,7 @@ describe("api client", () => {
     );
     const { api } = await import("../src/api/client.js");
 
-    await expect(api.get("/appliances")).rejects.toThrow("Request failed: 500");
+    await expect(api.get("/assets")).rejects.toThrow("Request failed: 500");
   });
 
   it("uploads a file as multipart form data without setting Content-Type manually", async () => {
@@ -120,10 +120,10 @@ describe("api client", () => {
     const { api } = await import("../src/api/client.js");
     const file = new File(["pdf-bytes"], "manual.pdf", { type: "application/pdf" });
 
-    await api.upload("/appliances/1/manuals/instruction", file);
+    await api.upload("/assets/1/manuals/instruction", file);
 
     const [url, options] = fetchMock.mock.calls[0];
-    expect(url).toContain("/appliances/1/manuals/instruction");
+    expect(url).toContain("/assets/1/manuals/instruction");
     expect(options.method).toBe("POST");
     expect(options.headers).toBeUndefined();
     expect(options.body).toBeInstanceOf(FormData);
@@ -133,8 +133,8 @@ describe("api client", () => {
   it("builds a direct URL via api.url() for <a href> links", async () => {
     const { api } = await import("../src/api/client.js");
 
-    expect(api.url("/appliances/1/manuals/instruction")).toBe(
-      `${window.location.protocol}//${window.location.hostname}:8000/api/appliances/1/manuals/instruction`
+    expect(api.url("/assets/1/manuals/instruction")).toBe(
+      `${window.location.protocol}//${window.location.hostname}:8000/api/assets/1/manuals/instruction`
     );
   });
 });

@@ -8,7 +8,7 @@ router = APIRouter(prefix="/api/maintenance-items", tags=["maintenance-items"])
 
 
 def detach_dangling_references(item_id: int, db: Session):
-    """Before a MaintenanceItem is deleted (directly, or via its appliance cascading),
+    """Before a MaintenanceItem is deleted (directly, or via its asset cascading),
     null out any Supply/ExtraordinaryMaintenance rows still pointing to it. Both are
     historical/standalone records and should survive losing the item they referenced —
     and with PRAGMA foreign_keys=ON, leaving a dangling reference would make the delete
@@ -22,10 +22,10 @@ def detach_dangling_references(item_id: int, db: Session):
 
 
 @router.get("", response_model=list[schemas.MaintenanceItem])
-def list_maintenance_items(appliance_id: int | None = None, db: Session = Depends(get_db)):
+def list_maintenance_items(asset_id: int | None = None, db: Session = Depends(get_db)):
     query = db.query(models.MaintenanceItem)
-    if appliance_id is not None:
-        query = query.filter(models.MaintenanceItem.appliance_id == appliance_id)
+    if asset_id is not None:
+        query = query.filter(models.MaintenanceItem.asset_id == asset_id)
     return query.order_by(models.MaintenanceItem.name).all()
 
 
@@ -33,8 +33,8 @@ def list_maintenance_items(appliance_id: int | None = None, db: Session = Depend
 def create_maintenance_item(
     payload: schemas.MaintenanceItemCreate, db: Session = Depends(get_db)
 ):
-    if db.get(models.Appliance, payload.appliance_id) is None:
-        raise HTTPException(status_code=404, detail="Appliance not found")
+    if db.get(models.Asset, payload.asset_id) is None:
+        raise HTTPException(status_code=404, detail="Asset not found")
     item = models.MaintenanceItem(**payload.model_dump())
     db.add(item)
     db.commit()
@@ -57,8 +57,8 @@ def update_maintenance_item(
     item = db.get(models.MaintenanceItem, item_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Maintenance item not found")
-    if db.get(models.Appliance, payload.appliance_id) is None:
-        raise HTTPException(status_code=404, detail="Appliance not found")
+    if db.get(models.Asset, payload.asset_id) is None:
+        raise HTTPException(status_code=404, detail="Asset not found")
     for field, value in payload.model_dump().items():
         setattr(item, field, value)
     db.commit()

@@ -8,19 +8,19 @@ vi.mock("../src/api/client.js", () => ({
 import { api } from "../src/api/client.js";
 import ExtraordinaryMaintenancesPage from "../src/pages/ExtraordinaryMaintenancesPage.vue";
 
-const appliances = [
+const assets = [
   { id: 1, name: "Washing Machine" },
   { id: 2, name: "Air Conditioner" },
 ];
 const maintenanceItems = [
-  { id: 10, appliance_id: 1, name: "Belt replacement" },
-  { id: 20, appliance_id: 2, name: "Filter cleaning" },
+  { id: 10, asset_id: 1, name: "Belt replacement" },
+  { id: 20, asset_id: 2, name: "Filter cleaning" },
 ];
 
 function sampleEntry(overrides = {}) {
   return {
     id: 1,
-    appliance_id: 1,
+    asset_id: 1,
     performed_at: "2026-01-10",
     description: "Belt snapped",
     replaced_maintenance_item_id: 10,
@@ -32,7 +32,7 @@ function sampleEntry(overrides = {}) {
 async function mountWithData(entries = []) {
   api.get.mockImplementation((path) => {
     if (path === "/extraordinary-maintenances") return Promise.resolve(entries);
-    if (path === "/appliances") return Promise.resolve(appliances);
+    if (path === "/assets") return Promise.resolve(assets);
     return Promise.resolve(maintenanceItems);
   });
   const wrapper = mount(ExtraordinaryMaintenancesPage);
@@ -40,7 +40,7 @@ async function mountWithData(entries = []) {
   return wrapper;
 }
 
-function applianceSelect(wrapper) {
+function assetSelect(wrapper) {
   return wrapper.findAll("select")[0];
 }
 
@@ -72,20 +72,20 @@ describe("ExtraordinaryMaintenancesPage", () => {
     expect(rows[1].text()).toContain("—");
   });
 
-  it("disables the replaced-item select until an appliance is chosen", async () => {
+  it("disables the replaced-item select until an asset is chosen", async () => {
     const wrapper = await mountWithData([]);
 
     expect(replacedItemSelect(wrapper).element.disabled).toBe(true);
 
-    await applianceSelect(wrapper).setValue("1");
+    await assetSelect(wrapper).setValue("1");
 
     expect(replacedItemSelect(wrapper).element.disabled).toBe(false);
   });
 
-  it("filters the replaced-item options to the chosen appliance only", async () => {
+  it("filters the replaced-item options to the chosen asset only", async () => {
     const wrapper = await mountWithData([]);
 
-    await applianceSelect(wrapper).setValue("2");
+    await assetSelect(wrapper).setValue("2");
 
     const optionLabels = replacedItemSelect(wrapper)
       .findAll("option")
@@ -93,14 +93,14 @@ describe("ExtraordinaryMaintenancesPage", () => {
     expect(optionLabels).toEqual(["None", "Filter cleaning"]);
   });
 
-  it("resets the replaced item when the appliance changes", async () => {
+  it("resets the replaced item when the asset changes", async () => {
     const wrapper = await mountWithData([]);
 
-    await applianceSelect(wrapper).setValue("1");
+    await assetSelect(wrapper).setValue("1");
     await replacedItemSelect(wrapper).setValue("10");
     expect(replacedItemSelect(wrapper).element.value).toBe("10");
 
-    await applianceSelect(wrapper).setValue("2");
+    await assetSelect(wrapper).setValue("2");
 
     expect(replacedItemSelect(wrapper).element.value).toBe("");
   });
@@ -109,7 +109,7 @@ describe("ExtraordinaryMaintenancesPage", () => {
     const wrapper = await mountWithData([]);
     api.post.mockResolvedValue({});
 
-    await applianceSelect(wrapper).setValue("1");
+    await assetSelect(wrapper).setValue("1");
     await wrapper.find('input[type="date"]').setValue("2026-02-01");
     await wrapper.find("textarea").setValue("Belt snapped");
     await replacedItemSelect(wrapper).setValue("10");
@@ -117,7 +117,7 @@ describe("ExtraordinaryMaintenancesPage", () => {
     await flushPromises();
 
     expect(api.post).toHaveBeenCalledWith("/extraordinary-maintenances", {
-      appliance_id: 1,
+      asset_id: 1,
       performed_at: "2026-02-01",
       description: "Belt snapped",
       replaced_maintenance_item_id: 10,
@@ -131,7 +131,7 @@ describe("ExtraordinaryMaintenancesPage", () => {
     await wrapper.find("tbody button").trigger("click"); // Edit
     await flushPromises();
 
-    expect(applianceSelect(wrapper).element.value).toBe("1");
+    expect(assetSelect(wrapper).element.value).toBe("1");
     expect(wrapper.find('input[type="date"]').element.value).toBe("2026-01-10");
     expect(replacedItemSelect(wrapper).element.value).toBe("10");
   });
@@ -151,7 +151,7 @@ describe("ExtraordinaryMaintenancesPage", () => {
     const wrapper = await mountWithData([]);
     api.post.mockRejectedValue(new Error("Invalid date"));
 
-    await applianceSelect(wrapper).setValue("1");
+    await assetSelect(wrapper).setValue("1");
     await wrapper.find('input[type="date"]').setValue("2026-02-01");
     await wrapper.find("textarea").setValue("Belt snapped");
     await wrapper.find("form").trigger("submit.prevent");

@@ -7,7 +7,7 @@ client = TestClient(app)
 
 def _preflight(origin):
     return client.options(
-        "/api/appliances",
+        "/api/assets",
         headers={
             "Origin": origin,
             "Access-Control-Request-Method": "POST",

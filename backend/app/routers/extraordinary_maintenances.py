@@ -8,8 +8,8 @@ router = APIRouter(prefix="/api/extraordinary-maintenances", tags=["extraordinar
 
 
 def _validate_refs(payload, db: Session):
-    if db.get(models.Appliance, payload.appliance_id) is None:
-        raise HTTPException(status_code=404, detail="Appliance not found")
+    if db.get(models.Asset, payload.asset_id) is None:
+        raise HTTPException(status_code=404, detail="Asset not found")
     if payload.replaced_maintenance_item_id is not None:
         if db.get(models.MaintenanceItem, payload.replaced_maintenance_item_id) is None:
             raise HTTPException(status_code=404, detail="Maintenance item not found")
@@ -59,10 +59,10 @@ def _sync_replaced_item_cycle(
 
 
 @router.get("", response_model=list[schemas.ExtraordinaryMaintenance])
-def list_extraordinary_maintenances(appliance_id: int | None = None, db: Session = Depends(get_db)):
+def list_extraordinary_maintenances(asset_id: int | None = None, db: Session = Depends(get_db)):
     query = db.query(models.ExtraordinaryMaintenance)
-    if appliance_id is not None:
-        query = query.filter(models.ExtraordinaryMaintenance.appliance_id == appliance_id)
+    if asset_id is not None:
+        query = query.filter(models.ExtraordinaryMaintenance.asset_id == asset_id)
     return query.order_by(models.ExtraordinaryMaintenance.performed_at.desc()).all()
 
 

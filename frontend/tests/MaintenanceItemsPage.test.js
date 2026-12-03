@@ -8,12 +8,12 @@ vi.mock("../src/api/client.js", () => ({
 import { api } from "../src/api/client.js";
 import MaintenanceItemsPage from "../src/pages/MaintenanceItemsPage.vue";
 
-const appliance = { id: 1, name: "Washing Machine" };
+const asset = { id: 1, name: "Washing Machine" };
 
 function sampleItem(overrides = {}) {
   return {
     id: 1,
-    appliance_id: 1,
+    asset_id: 1,
     sku: "FLT-01",
     name: "Filter cleaning",
     description: null,
@@ -29,9 +29,9 @@ function formInputs(wrapper) {
   return wrapper.find("form").findAll("input");
 }
 
-async function mountWithData(items = [], appliances = [appliance]) {
+async function mountWithData(items = [], assets = [asset]) {
   api.get.mockImplementation((path) =>
-    Promise.resolve(path === "/maintenance-items" ? items : appliances)
+    Promise.resolve(path === "/maintenance-items" ? items : assets)
   );
   const wrapper = mount(MaintenanceItemsPage);
   await flushPromises();
@@ -50,7 +50,7 @@ describe("MaintenanceItemsPage", () => {
     expect(wrapper.text()).toContain("No maintenance items yet.");
   });
 
-  it("lists items, resolving the appliance name and falling back for missing fields", async () => {
+  it("lists items, resolving the asset name and falling back for missing fields", async () => {
     const wrapper = await mountWithData([
       sampleItem(),
       sampleItem({ id: 2, sku: null, quantity_in_stock: null, last_performed_at: "2024-01-01" }),
@@ -76,7 +76,7 @@ describe("MaintenanceItemsPage", () => {
     await flushPromises();
 
     expect(api.post).toHaveBeenCalledWith("/maintenance-items", {
-      appliance_id: 1,
+      asset_id: 1,
       sku: null,
       name: "Filter cleaning",
       description: null,
@@ -99,7 +99,7 @@ describe("MaintenanceItemsPage", () => {
     await flushPromises();
 
     expect(api.post).toHaveBeenCalledWith("/maintenance-items", {
-      appliance_id: 1,
+      asset_id: 1,
       sku: null,
       name: "Filter cleaning",
       description: null,
@@ -144,7 +144,7 @@ describe("MaintenanceItemsPage", () => {
     await flushPromises();
 
     expect(api.put).toHaveBeenCalledWith("/maintenance-items/1", {
-      appliance_id: 1,
+      asset_id: 1,
       sku: "FLT-01",
       name: "Filter cleaning",
       description: null,

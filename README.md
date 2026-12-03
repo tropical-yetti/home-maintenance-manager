@@ -2,17 +2,17 @@
 
 ## App (skeleton)
 
-A minimal full-stack app for tracking appliances, their recurring maintenance
-items, supplies, maintenance forecasts, and extraordinary (unscheduled)
-maintenance events.
+A minimal full-stack app for tracking assets (appliances, vehicles, and
+other property), their recurring maintenance items, supplies, maintenance
+forecasts, and extraordinary (unscheduled) maintenance events.
 
 - `backend/` — FastAPI + SQLAlchemy + SQLite
 - `frontend/` — Vue 3 (Vite)
 
 See [`DECISIONS.md`](DECISIONS.md) for the reasoning behind the project's
 architectural choices, and [`PLAN.md`](PLAN.md) for the in-progress roadmap
-evolving this into a lightweight domestic CMMS/EAM (assets beyond
-appliances, work orders, cost/budget forecasting).
+evolving this into a lightweight domestic CMMS/EAM (work orders, cost/budget
+forecasting).
 
 ### Backend
 
@@ -138,14 +138,22 @@ baked in at build time) explicitly instead of relying on the LAN defaults.
 
 ### Domain model
 
-- **Appliance** — name (required), brand/model (optional), free-text
-  description (optional). Covers both branded appliances ("Vacuum cleaner" /
-  "WAP Power Speed 2000") and generic items with no brand ("Rug"). Also
-  tracks purchase value, purchase date, and useful life in years, plus
-  warranty expiry, replacement value, and residual value (all optional,
-  `residual_value` defaulting to `0.00`) — not used for any calculation yet,
-  but laid in ahead of `PLAN.md`'s CAPEX monthly-reserve forecast.
-- **Maintenance item** — a recurring maintenance task for an appliance: SKU
+- **Asset** — name (required), brand/model (optional), free-text description
+  (optional). Covers branded appliances ("Vacuum cleaner" / "WAP Power Speed
+  2000"), generic items with no brand ("Rug"), and (per `category`) other
+  kinds of property — vehicles, buildings, IT equipment. Also tracks
+  `category` (`appliance`/`building`/`vehicle`/`it_equipment`/`other`,
+  defaulting to `appliance`) and `status` (`active`/`in_maintenance`/
+  `retired`, defaulting to `active`); an optional `location_id` (which
+  `Location` it's in) and `parent_id` (for sub-assets, e.g. a car's tire
+  set); purchase value, purchase date, and useful life in years; warranty
+  expiry, replacement value, and residual value (`residual_value` defaulting
+  to `0.00`). The CAPEX fields aren't used in any calculation yet, but are
+  laid in ahead of `PLAN.md`'s CAPEX monthly-reserve forecast. This is the
+  evolution of what used to be a dedicated `Appliance` model — renamed and
+  generalized per `PLAN.md`, in place everywhere now (`/api/assets`,
+  `AssetsPage.vue`, `asset_id` on the entities below).
+- **Maintenance item** — a recurring maintenance task for an asset: SKU
   (optional), name, description, interval in months. Covers both
   part-specific tasks ("Filter replacement", SKU `ABC123`, 12 months) and
   generic tasks with no SKU ("Washing", 6 months). Also tracks an optional
@@ -159,18 +167,18 @@ baked in at build time) explicitly instead of relying on the LAN defaults.
   / unscheduled (this is the "notify about preventive maintenance" surface —
   currently an in-app dashboard, no email/push yet).
 - **Extraordinary maintenance** — unscheduled maintenance event tied to an
-  appliance, optionally referencing a maintenance item it replaced.
+  asset, optionally referencing a maintenance item it replaced.
 - **Location** — a room/area of the property (optionally nested, e.g.
-  "Backyard" > "Shed"). Standalone for now; no other entity references it
-  yet, and there's no UI for it yet either (API only).
+  "Backyard" > "Shed"). `Asset.location_id` references it; still no
+  dedicated UI for managing locations themselves (API only — picking an
+  existing one is done from the Asset form's dropdown).
 - **Service provider** — a lean contact book entry for a contractor/
-  technician (name, specialty, phone/email, notes). Standalone for now, same
-  as `Location`.
+  technician (name, specialty, phone/email, notes). Standalone for now;
+  nothing references it yet (that wiring lands with `WorkOrder`).
 
 This model is the current, shipped state. [`PLAN.md`](PLAN.md) describes
-where it's headed — generalizing `Appliance` into `Asset` (covering
-installations/structures, not just appliances) that `Location` will attach
-to, unifying maintenance history into `WorkOrder`s that `ServiceProvider`
-will attach to, and adding cost tracking for budget forecasting — rolled
-out as a series of smaller PRs rather than a single rewrite.
+where it's still headed — unifying maintenance history into `WorkOrder`s
+that `ServiceProvider` will attach to, and adding the budget-forecasting
+calculations themselves — rolled out as a series of smaller PRs rather than
+a single rewrite.
 

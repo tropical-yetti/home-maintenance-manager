@@ -7,6 +7,10 @@ const emptyForm = {
   brand: "",
   model: "",
   description: "",
+  category: "appliance",
+  status: "active",
+  location_id: "",
+  parent_id: "",
   purchase_value: "",
   purchase_date: "",
   useful_life_years: "",
@@ -15,7 +19,11 @@ const emptyForm = {
   residual_value: "0",
 };
 
-const appliances = ref([]);
+const CATEGORIES = ["appliance", "building", "vehicle", "it_equipment", "other"];
+const STATUSES = ["active", "in_maintenance", "retired"];
+
+const assets = ref([]);
+const locations = ref([]);
 const form = reactive({ ...emptyForm });
 const editingId = ref(null);
 const error = ref(null);
@@ -28,9 +36,17 @@ const fileInputResetKey = ref(0);
 
 function load() {
   api
-    .get("/appliances")
+    .get("/assets")
     .then((data) => {
-      appliances.value = data;
+      assets.value = data;
+    })
+    .catch((e) => {
+      error.value = e.message;
+    });
+  api
+    .get("/locations")
+    .then((data) => {
+      locations.value = data;
     })
     .catch((e) => {
       error.value = e.message;
@@ -39,8 +55,13 @@ function load() {
 
 onMounted(load);
 
-const editingAppliance = computed(() =>
-  editingId.value ? appliances.value.find((a) => a.id === editingId.value) : null
+const editingAsset = computed(() =>
+  editingId.value ? assets.value.find((a) => a.id === editingId.value) : null
+);
+
+// An asset can't be its own parent — offer every other asset as a candidate.
+const parentCandidates = computed(() =>
+  assets.value.filter((a) => a.id !== editingId.value)
 );
 
 function resetForm() {
@@ -51,12 +72,12 @@ function resetForm() {
   fileInputResetKey.value++;
 }
 
-async function uploadSelectedManuals(applianceId) {
+async function uploadSelectedManuals(assetId) {
   if (instructionManualFile.value) {
-    await api.upload(`/appliances/${applianceId}/manuals/instruction`, instructionManualFile.value);
+    await api.upload(`/assets/${assetId}/manuals/instruction`, instructionManualFile.value);
   }
   if (serviceManualFile.value) {
-    await api.upload(`/appliances/${applianceId}/manuals/service`, serviceManualFile.value);
+    await api.upload(`/assets/${assetId}/manuals/service`, serviceManualFile.value);
   }
 }
 
@@ -67,6 +88,10 @@ async function handleSubmit() {
     brand: form.brand || null,
     model: form.model || null,
     description: form.description || null,
+    category: form.category,
+    status: form.status,
+    location_id: form.location_id === "" ? null : Number(form.location_id),
+    parent_id: form.parent_id === "" ? null : Number(form.parent_id),
     purchase_value: form.purchase_value === "" ? null : form.purchase_value,
     purchase_date: form.purchase_date || null,
     useful_life_years: form.useful_life_years === "" ? null : Number(form.useful_life_years),
@@ -75,14 +100,14 @@ async function handleSubmit() {
     residual_value: form.residual_value === "" ? 0 : Number(form.residual_value),
   };
   try {
-    let applianceId = editingId.value;
+    let assetId = editingId.value;
     if (editingId.value) {
-      await api.put(`/appliances/${editingId.value}`, payload);
+      await api.put(`/assets/${editingId.value}`, payload);
     } else {
-      const created = await api.post("/appliances", payload);
-      applianceId = created.id;
+      const created = await api.post("/assets", payload);
+      assetId = created.id;
     }
-    await uploadSelectedManuals(applianceId);
+    await uploadSelectedManuals(assetId);
     resetForm();
     load();
   } catch (err) {
@@ -90,28 +115,32 @@ async function handleSubmit() {
   }
 }
 
-function handleEdit(appliance) {
-  editingId.value = appliance.id;
-  form.name = appliance.name;
-  form.brand = appliance.brand || "";
-  form.model = appliance.model || "";
-  form.description = appliance.description || "";
-  form.purchase_value = appliance.purchase_value ?? "";
-  form.purchase_date = appliance.purchase_date || "";
-  form.useful_life_years = appliance.useful_life_years ?? "";
-  form.warranty_expiry_date = appliance.warranty_expiry_date || "";
-  form.replacement_value = appliance.replacement_value ?? "";
-  form.residual_value = appliance.residual_value ?? "0";
+function handleEdit(asset) {
+  editingId.value = asset.id;
+  form.name = asset.name;
+  form.brand = asset.brand || "";
+  form.model = asset.model || "";
+  form.description = asset.description || "";
+  form.category = asset.category || "appliance";
+  form.status = asset.status || "active";
+  form.location_id = asset.location_id != null ? String(asset.location_id) : "";
+  form.parent_id = asset.parent_id != null ? String(asset.parent_id) : "";
+  form.purchase_value = asset.purchase_value ?? "";
+  form.purchase_date = asset.purchase_date || "";
+  form.useful_life_years = asset.useful_life_years ?? "";
+  form.warranty_expiry_date = asset.warranty_expiry_date || "";
+  form.replacement_value = asset.replacement_value ?? "";
+  form.residual_value = asset.residual_value ?? "0";
   instructionManualFile.value = null;
   serviceManualFile.value = null;
   fileInputResetKey.value++;
 }
 
 async function handleDelete(id) {
-  if (!confirm("Delete this appliance and all its maintenance items?")) return;
+  if (!confirm("Delete this asset and all its maintenance items?")) return;
   error.value = null;
   try {
-    await api.del(`/appliances/${id}`);
+    await api.del(`/assets/${id}`);
     load();
   } catch (err) {
     error.value = err.message;
@@ -122,7 +151,7 @@ async function handleRemoveManual(manualType) {
   if (!editingId.value) return;
   error.value = null;
   try {
-    await api.del(`/appliances/${editingId.value}/manuals/${manualType}`);
+    await api.del(`/assets/${editingId.value}/manuals/${manualType}`);
     load();
   } catch (err) {
     error.value = err.message;
@@ -161,10 +190,15 @@ function capexInfo(a) {
   return parts.join(" • ") || "—";
 }
 
+function locationName(a) {
+  if (a.location_id == null) return "—";
+  return locations.value.find((l) => l.id === a.location_id)?.name || "—";
+}
+
 // disposition "inline" opens the PDF in the browser's own viewer (new tab);
 // "attachment" forces a save-as download instead.
-function manualUrl(applianceId, manualType, disposition = "inline") {
-  return api.url(`/appliances/${applianceId}/manuals/${manualType}?disposition=${disposition}`);
+function manualUrl(assetId, manualType, disposition = "inline") {
+  return api.url(`/assets/${assetId}/manuals/${manualType}?disposition=${disposition}`);
 }
 </script>
 
@@ -173,7 +207,7 @@ function manualUrl(applianceId, manualType, disposition = "inline") {
     <div v-if="error" class="error-banner">{{ error }}</div>
 
     <div class="card">
-      <h2>{{ editingId ? "Edit appliance" : "New appliance" }}</h2>
+      <h2>{{ editingId ? "Edit asset" : "New asset" }}</h2>
       <form @submit.prevent="handleSubmit">
         <div class="form-grid">
           <div class="field">
@@ -188,6 +222,34 @@ function manualUrl(applianceId, manualType, disposition = "inline") {
             <label>Model (optional)</label>
             <input v-model="form.model" />
           </div>
+        </div>
+        <div class="form-grid" style="margin-bottom: 0.75rem">
+          <div class="field">
+            <label>Category</label>
+            <select v-model="form.category">
+              <option v-for="c in CATEGORIES" :key="c" :value="c">{{ c }}</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Status</label>
+            <select v-model="form.status">
+              <option v-for="s in STATUSES" :key="s" :value="s">{{ s }}</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Location (optional)</label>
+            <select v-model="form.location_id">
+              <option value="">No location</option>
+              <option v-for="l in locations" :key="l.id" :value="String(l.id)">{{ l.name }}</option>
+            </select>
+          </div>
+        </div>
+        <div class="field" style="margin-bottom: 0.75rem">
+          <label>Parent asset (optional)</label>
+          <select v-model="form.parent_id">
+            <option value="">No parent (top-level asset)</option>
+            <option v-for="a in parentCandidates" :key="a.id" :value="String(a.id)">{{ a.name }}</option>
+          </select>
         </div>
         <div class="field" style="margin-bottom: 0.75rem">
           <label>Description (optional)</label>
@@ -227,9 +289,9 @@ function manualUrl(applianceId, manualType, disposition = "inline") {
         <div class="form-grid" style="margin-bottom: 0.75rem">
           <div class="field">
             <label>Instruction manual (optional, PDF)</label>
-            <div v-if="editingAppliance?.instruction_manual_original_name" class="row-actions">
+            <div v-if="editingAsset?.instruction_manual_original_name" class="row-actions">
               <a :href="manualUrl(editingId, 'instruction')" target="_blank">
-                {{ editingAppliance.instruction_manual_original_name }}
+                {{ editingAsset.instruction_manual_original_name }}
               </a>
               <a :href="manualUrl(editingId, 'instruction', 'attachment')">Download</a>
               <button type="button" class="danger" @click="handleRemoveManual('instruction')">
@@ -245,9 +307,9 @@ function manualUrl(applianceId, manualType, disposition = "inline") {
           </div>
           <div class="field">
             <label>Service manual (optional, PDF)</label>
-            <div v-if="editingAppliance?.service_manual_original_name" class="row-actions">
+            <div v-if="editingAsset?.service_manual_original_name" class="row-actions">
               <a :href="manualUrl(editingId, 'service')" target="_blank">
-                {{ editingAppliance.service_manual_original_name }}
+                {{ editingAsset.service_manual_original_name }}
               </a>
               <a :href="manualUrl(editingId, 'service', 'attachment')">Download</a>
               <button type="button" class="danger" @click="handleRemoveManual('service')">
@@ -264,7 +326,7 @@ function manualUrl(applianceId, manualType, disposition = "inline") {
         </div>
         <div class="form-actions">
           <button type="submit" class="primary">
-            {{ editingId ? "Save changes" : "Add appliance" }}
+            {{ editingId ? "Save changes" : "Add asset" }}
           </button>
           <button v-if="editingId" type="button" @click="resetForm">Cancel</button>
         </div>
@@ -272,15 +334,16 @@ function manualUrl(applianceId, manualType, disposition = "inline") {
     </div>
 
     <div class="card">
-      <h2>Appliances</h2>
-      <p v-if="appliances.length === 0" class="muted">No appliances yet.</p>
+      <h2>Assets</h2>
+      <p v-if="assets.length === 0" class="muted">No assets yet.</p>
       <div v-else class="table-scroll">
         <table>
           <thead>
             <tr>
               <th>Name</th>
               <th>Brand / Model</th>
-              <th>Description</th>
+              <th>Category / Status</th>
+              <th>Location</th>
               <th>Purchase</th>
               <th>Warranty / Replacement</th>
               <th>Manuals</th>
@@ -288,10 +351,11 @@ function manualUrl(applianceId, manualType, disposition = "inline") {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="a in appliances" :key="a.id">
+            <tr v-for="a in assets" :key="a.id">
               <td>{{ a.name }}</td>
               <td class="muted">{{ brandModel(a) }}</td>
-              <td class="muted">{{ a.description || "—" }}</td>
+              <td class="muted">{{ a.category }} • {{ a.status }}</td>
+              <td class="muted">{{ locationName(a) }}</td>
               <td class="muted">{{ purchaseInfo(a) }}</td>
               <td class="muted">{{ capexInfo(a) }}</td>
               <td>

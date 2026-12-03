@@ -29,10 +29,10 @@ describe("SortableHeader", () => {
   });
 
   it("emits 'sort' with its fieldKey when clicked", async () => {
-    const wrapper = renderHeader({ fieldKey: "appliance_name" });
+    const wrapper = renderHeader({ fieldKey: "asset_name" });
 
     await wrapper.find("button").trigger("click");
 
-    expect(wrapper.emitted("sort")).toEqual([["appliance_name"]]);
+    expect(wrapper.emitted("sort")).toEqual([["asset_name"]]);
   });
 });

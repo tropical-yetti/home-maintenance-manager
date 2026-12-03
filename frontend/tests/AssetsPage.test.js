@@ -6,15 +6,19 @@ vi.mock("../src/api/client.js", () => ({
 }));
 
 import { api } from "../src/api/client.js";
-import AppliancesPage from "../src/pages/AppliancesPage.vue";
+import AssetsPage from "../src/pages/AssetsPage.vue";
 
-function sampleAppliance(overrides = {}) {
+function sampleAsset(overrides = {}) {
   return {
     id: 1,
     name: "Washing Machine",
     brand: "Consul",
     model: "Facilite",
     description: "Front load",
+    category: "appliance",
+    status: "active",
+    location_id: null,
+    parent_id: null,
     purchase_value: null,
     purchase_date: null,
     useful_life_years: null,
@@ -31,34 +35,56 @@ function formInputs(wrapper) {
   return wrapper.find("form").findAll("input");
 }
 
+function formSelects(wrapper) {
+  return wrapper.find("form").findAll("select");
+}
+
 function setFileInput(input, file) {
   Object.defineProperty(input.element, "files", { value: [file], configurable: true });
   return input.trigger("change");
 }
 
-async function mountWithAppliances(appliances = []) {
-  api.get.mockResolvedValue(appliances);
-  const wrapper = mount(AppliancesPage);
+async function mountWithAssets(assets = [], locations = []) {
+  api.get.mockImplementation((path) =>
+    Promise.resolve(path === "/locations" ? locations : assets)
+  );
+  const wrapper = mount(AssetsPage);
   await flushPromises();
   return wrapper;
 }
 
-describe("AppliancesPage", () => {
+const basePayload = {
+  brand: null,
+  model: null,
+  description: null,
+  category: "appliance",
+  status: "active",
+  location_id: null,
+  parent_id: null,
+  purchase_value: null,
+  purchase_date: null,
+  useful_life_years: null,
+  warranty_expiry_date: null,
+  replacement_value: null,
+  residual_value: 0,
+};
+
+describe("AssetsPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.confirm = vi.fn(() => true);
   });
 
-  it("shows an empty state when there are no appliances", async () => {
-    const wrapper = await mountWithAppliances([]);
+  it("shows an empty state when there are no assets", async () => {
+    const wrapper = await mountWithAssets([]);
 
-    expect(wrapper.text()).toContain("No appliances yet.");
+    expect(wrapper.text()).toContain("No assets yet.");
   });
 
-  it("lists appliances, formatting brand/model and falling back to '—'", async () => {
-    const wrapper = await mountWithAppliances([
-      sampleAppliance(),
-      sampleAppliance({ id: 2, name: "Rug", brand: null, model: null, description: null }),
+  it("lists assets, formatting brand/model and falling back to '—'", async () => {
+    const wrapper = await mountWithAssets([
+      sampleAsset(),
+      sampleAsset({ id: 2, name: "Rug", brand: null, model: null, description: null }),
     ]);
 
     const rows = wrapper.findAll("tbody tr");
@@ -67,8 +93,24 @@ describe("AppliancesPage", () => {
     expect(rows[1].text()).toContain("—");
   });
 
-  it("creates an appliance with null for empty optional fields", async () => {
-    const wrapper = await mountWithAppliances([]);
+  it("lists assets showing category/status and location, falling back to '—'", async () => {
+    const wrapper = await mountWithAssets(
+      [
+        sampleAsset({ category: "vehicle", status: "in_maintenance", location_id: 5 }),
+        sampleAsset({ id: 2, name: "Rug" }),
+      ],
+      [{ id: 5, name: "Garage" }]
+    );
+
+    const rows = wrapper.findAll("tbody tr");
+    expect(rows[0].text()).toContain("vehicle • in_maintenance");
+    expect(rows[0].text()).toContain("Garage");
+    expect(rows[1].text()).toContain("appliance • active");
+    expect(rows[1].text()).toContain("—");
+  });
+
+  it("creates an asset with null for empty optional fields", async () => {
+    const wrapper = await mountWithAssets([]);
     api.post.mockResolvedValue({ id: 9 });
 
     const inputs = formInputs(wrapper);
@@ -76,24 +118,52 @@ describe("AppliancesPage", () => {
     await wrapper.find("form").trigger("submit.prevent");
     await flushPromises();
 
-    expect(api.post).toHaveBeenCalledWith("/appliances", {
-      name: "Rug",
-      brand: null,
-      model: null,
-      description: null,
-      purchase_value: null,
-      purchase_date: null,
-      useful_life_years: null,
-      warranty_expiry_date: null,
-      replacement_value: null,
-      residual_value: 0,
-    });
+    expect(api.post).toHaveBeenCalledWith("/assets", { name: "Rug", ...basePayload });
     expect(api.upload).not.toHaveBeenCalled();
-    expect(api.get).toHaveBeenCalledTimes(2); // initial load + reload after create
+    expect(api.get).toHaveBeenCalledTimes(4); // initial load (assets+locations) + reload after create
   });
 
-  it("uploads the selected manual after creating the appliance", async () => {
-    const wrapper = await mountWithAppliances([]);
+  it("creates an asset with a chosen category, status, location and parent", async () => {
+    const existingAsset = sampleAsset({ id: 7, name: "Car" });
+    const wrapper = await mountWithAssets([existingAsset], [{ id: 5, name: "Garage" }]);
+    api.post.mockResolvedValue({ id: 9 });
+
+    const inputs = formInputs(wrapper);
+    const selects = formSelects(wrapper);
+    await inputs[0].setValue("Tire set");
+    await selects[0].setValue("vehicle"); // category
+    await selects[1].setValue("in_maintenance"); // status
+    await selects[2].setValue("5"); // location
+    await selects[3].setValue("7"); // parent asset
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+
+    expect(api.post).toHaveBeenCalledWith("/assets", {
+      ...basePayload,
+      name: "Tire set",
+      category: "vehicle",
+      status: "in_maintenance",
+      location_id: 5,
+      parent_id: 7,
+    });
+  });
+
+  it("offers every other asset as a parent candidate, excluding the one being edited", async () => {
+    const wrapper = await mountWithAssets([
+      sampleAsset({ id: 1, name: "Car" }),
+      sampleAsset({ id: 2, name: "Tire set" }),
+    ]);
+
+    await wrapper.findAll("tbody button")[0].trigger("click"); // Edit the first row (id 1)
+
+    const parentSelect = formSelects(wrapper)[3];
+    const optionTexts = parentSelect.findAll("option").map((o) => o.text());
+    expect(optionTexts).toContain("Tire set");
+    expect(optionTexts).not.toContain("Car");
+  });
+
+  it("uploads the selected manual after creating the asset", async () => {
+    const wrapper = await mountWithAssets([]);
     api.post.mockResolvedValue({ id: 9 });
     api.upload.mockResolvedValue({});
 
@@ -103,11 +173,11 @@ describe("AppliancesPage", () => {
     await wrapper.find("form").trigger("submit.prevent");
     await flushPromises();
 
-    expect(api.upload).toHaveBeenCalledWith("/appliances/9/manuals/instruction", file);
+    expect(api.upload).toHaveBeenCalledWith("/assets/9/manuals/instruction", file);
   });
 
-  it("creates an appliance with purchase value/date/useful life", async () => {
-    const wrapper = await mountWithAppliances([]);
+  it("creates an asset with purchase value/date/useful life", async () => {
+    const wrapper = await mountWithAssets([]);
     api.post.mockResolvedValue({ id: 9 });
 
     const inputs = formInputs(wrapper);
@@ -118,22 +188,17 @@ describe("AppliancesPage", () => {
     await wrapper.find("form").trigger("submit.prevent");
     await flushPromises();
 
-    expect(api.post).toHaveBeenCalledWith("/appliances", {
+    expect(api.post).toHaveBeenCalledWith("/assets", {
+      ...basePayload,
       name: "Refrigerator",
-      brand: null,
-      model: null,
-      description: null,
       purchase_value: 3499.9,
       purchase_date: "2024-03-15",
       useful_life_years: 10,
-      warranty_expiry_date: null,
-      replacement_value: null,
-      residual_value: 0,
     });
   });
 
-  it("creates an appliance with warranty/replacement/residual values", async () => {
-    const wrapper = await mountWithAppliances([]);
+  it("creates an asset with warranty/replacement/residual values", async () => {
+    const wrapper = await mountWithAssets([]);
     api.post.mockResolvedValue({ id: 9 });
 
     const inputs = formInputs(wrapper);
@@ -144,28 +209,23 @@ describe("AppliancesPage", () => {
     await wrapper.find("form").trigger("submit.prevent");
     await flushPromises();
 
-    expect(api.post).toHaveBeenCalledWith("/appliances", {
+    expect(api.post).toHaveBeenCalledWith("/assets", {
+      ...basePayload,
       name: "Water heater",
-      brand: null,
-      model: null,
-      description: null,
-      purchase_value: null,
-      purchase_date: null,
-      useful_life_years: null,
       warranty_expiry_date: "2027-06-01",
       replacement_value: 1200,
       residual_value: 50,
     });
   });
 
-  it("lists appliances showing warranty/replacement info, omitting a zero residual value", async () => {
-    const wrapper = await mountWithAppliances([
-      sampleAppliance({
+  it("lists assets showing warranty/replacement info, omitting a zero residual value", async () => {
+    const wrapper = await mountWithAssets([
+      sampleAsset({
         warranty_expiry_date: "2027-06-01",
         replacement_value: "1200.00",
         residual_value: "50.00",
       }),
-      sampleAppliance({ id: 2, name: "Rug" }),
+      sampleAsset({ id: 2, name: "Rug" }),
     ]);
 
     const rows = wrapper.findAll("tbody tr");
@@ -177,8 +237,8 @@ describe("AppliancesPage", () => {
   });
 
   it("entering edit mode pre-fills the warranty/replacement/residual fields", async () => {
-    const wrapper = await mountWithAppliances([
-      sampleAppliance({
+    const wrapper = await mountWithAssets([
+      sampleAsset({
         warranty_expiry_date: "2027-06-01",
         replacement_value: "1200.00",
         residual_value: "50.00",
@@ -193,14 +253,30 @@ describe("AppliancesPage", () => {
     expect(inputs[8].element.value).toBe("50.00");
   });
 
-  it("lists appliances showing purchase info, falling back to '—'", async () => {
-    const wrapper = await mountWithAppliances([
-      sampleAppliance({
+  it("entering edit mode pre-fills category, status, location and parent", async () => {
+    const wrapper = await mountWithAssets(
+      [
+        sampleAsset({ id: 1, name: "Car", category: "vehicle", status: "in_maintenance", location_id: 5 }),
+        sampleAsset({ id: 2, name: "Tire set", parent_id: 1 }),
+      ],
+      [{ id: 5, name: "Garage" }]
+    );
+
+    await wrapper.findAll("tbody button")[2].trigger("click"); // Edit the second row (id 2, "Tire set")
+
+    const selects = formSelects(wrapper);
+    expect(selects[0].element.value).toBe("appliance");
+    expect(selects[3].element.value).toBe("1");
+  });
+
+  it("lists assets showing purchase info, falling back to '—'", async () => {
+    const wrapper = await mountWithAssets([
+      sampleAsset({
         purchase_value: "3499.9",
         purchase_date: "2024-03-15",
         useful_life_years: 10,
       }),
-      sampleAppliance({ id: 2, name: "Rug" }),
+      sampleAsset({ id: 2, name: "Rug" }),
     ]);
 
     const rows = wrapper.findAll("tbody tr");
@@ -211,8 +287,8 @@ describe("AppliancesPage", () => {
   });
 
   it("entering edit mode pre-fills the purchase fields", async () => {
-    const wrapper = await mountWithAppliances([
-      sampleAppliance({
+    const wrapper = await mountWithAssets([
+      sampleAsset({
         purchase_value: "3499.9",
         purchase_date: "2024-03-15",
         useful_life_years: 10,
@@ -228,8 +304,8 @@ describe("AppliancesPage", () => {
   });
 
   it("entering edit mode pre-fills the form and shows the current manual", async () => {
-    const wrapper = await mountWithAppliances([
-      sampleAppliance({ instruction_manual_original_name: "manual.pdf" }),
+    const wrapper = await mountWithAssets([
+      sampleAsset({ instruction_manual_original_name: "manual.pdf" }),
     ]);
 
     await wrapper.find("tbody button").trigger("click"); // Edit is the first button in the row
@@ -239,11 +315,11 @@ describe("AppliancesPage", () => {
     expect(inputs[1].element.value).toBe("Consul");
     expect(inputs[2].element.value).toBe("Facilite");
     expect(wrapper.text()).toContain("manual.pdf");
-    expect(wrapper.text()).toContain("Edit appliance");
+    expect(wrapper.text()).toContain("Edit asset");
   });
 
   it("saving while editing calls PUT, not POST", async () => {
-    const wrapper = await mountWithAppliances([sampleAppliance()]);
+    const wrapper = await mountWithAssets([sampleAsset()]);
     api.put.mockResolvedValue({});
 
     await wrapper.find("tbody button").trigger("click"); // Edit
@@ -251,24 +327,19 @@ describe("AppliancesPage", () => {
     await wrapper.find("form").trigger("submit.prevent");
     await flushPromises();
 
-    expect(api.put).toHaveBeenCalledWith("/appliances/1", {
+    expect(api.put).toHaveBeenCalledWith("/assets/1", {
+      ...basePayload,
       name: "Washing Machine XL",
       brand: "Consul",
       model: "Facilite",
       description: "Front load",
-      purchase_value: null,
-      purchase_date: null,
-      useful_life_years: null,
-      warranty_expiry_date: null,
-      replacement_value: null,
-      residual_value: 0,
     });
     expect(api.post).not.toHaveBeenCalled();
   });
 
   it("removing a manual calls the delete endpoint and reloads", async () => {
-    const wrapper = await mountWithAppliances([
-      sampleAppliance({ instruction_manual_original_name: "manual.pdf" }),
+    const wrapper = await mountWithAssets([
+      sampleAsset({ instruction_manual_original_name: "manual.pdf" }),
     ]);
     api.del.mockResolvedValue({});
 
@@ -276,11 +347,11 @@ describe("AppliancesPage", () => {
     await wrapper.find("button.danger").trigger("click"); // Remove (instruction manual)
     await flushPromises();
 
-    expect(api.del).toHaveBeenCalledWith("/appliances/1/manuals/instruction");
+    expect(api.del).toHaveBeenCalledWith("/assets/1/manuals/instruction");
   });
 
-  it("deletes an appliance after confirmation, and reloads", async () => {
-    const wrapper = await mountWithAppliances([sampleAppliance()]);
+  it("deletes an asset after confirmation, and reloads", async () => {
+    const wrapper = await mountWithAssets([sampleAsset()]);
     api.del.mockResolvedValue(null);
 
     const deleteButton = wrapper.findAll("tbody button").find((b) => b.text() === "Delete");
@@ -288,12 +359,12 @@ describe("AppliancesPage", () => {
     await flushPromises();
 
     expect(window.confirm).toHaveBeenCalled();
-    expect(api.del).toHaveBeenCalledWith("/appliances/1");
+    expect(api.del).toHaveBeenCalledWith("/assets/1");
   });
 
   it("does not delete when the confirmation is declined", async () => {
     window.confirm = vi.fn(() => false);
-    const wrapper = await mountWithAppliances([sampleAppliance()]);
+    const wrapper = await mountWithAssets([sampleAsset()]);
 
     const deleteButton = wrapper.findAll("tbody button").find((b) => b.text() === "Delete");
     await deleteButton.trigger("click");
@@ -303,7 +374,7 @@ describe("AppliancesPage", () => {
   });
 
   it("shows an error banner when creating fails", async () => {
-    const wrapper = await mountWithAppliances([]);
+    const wrapper = await mountWithAssets([]);
     api.post.mockRejectedValue(new Error("Name already exists"));
 
     await formInputs(wrapper)[0].setValue("Rug");

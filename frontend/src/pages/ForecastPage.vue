@@ -24,7 +24,7 @@ function compareForSort(a, b, key, direction) {
   if (av == null) return 1; // items missing a date always sort last
   if (bv == null) return -1;
 
-  const cmp = key === "appliance_name" ? av.localeCompare(bv) : av < bv ? -1 : av > bv ? 1 : 0;
+  const cmp = key === "asset_name" ? av.localeCompare(bv) : av < bv ? -1 : av > bv ? 1 : 0;
   return direction === "asc" ? cmp : -cmp;
 }
 
@@ -107,8 +107,8 @@ const dueSoonCount = computed(() => forecast.value.filter((f) => f.status === "d
           <thead>
             <tr>
               <SortableHeader
-                field-key="appliance_name"
-                label="Appliance"
+                field-key="asset_name"
+                label="Asset"
                 :sort-key="sortKey"
                 :sort-direction="sortDirection"
                 @sort="handleSort"
@@ -135,7 +135,7 @@ const dueSoonCount = computed(() => forecast.value.filter((f) => f.status === "d
           </thead>
           <tbody>
             <tr v-for="f in sortedForecast" :key="f.id">
-              <td>{{ f.appliance_name }}</td>
+              <td>{{ f.asset_name }}</td>
               <td>
                 <span
                   v-if="NEAR_STATUSES.has(f.status)"

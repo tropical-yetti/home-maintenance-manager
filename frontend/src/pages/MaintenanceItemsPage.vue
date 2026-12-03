@@ -3,7 +3,7 @@ import { onMounted, reactive, ref } from "vue";
 import { api } from "../api/client.js";
 
 const emptyForm = {
-  appliance_id: "",
+  asset_id: "",
   sku: "",
   name: "",
   description: "",
@@ -13,7 +13,7 @@ const emptyForm = {
 };
 
 const items = ref([]);
-const appliances = ref([]);
+const assets = ref([]);
 const form = reactive({ ...emptyForm });
 const editingId = ref(null);
 const error = ref(null);
@@ -28,9 +28,9 @@ function load() {
       error.value = e.message;
     });
   api
-    .get("/appliances")
+    .get("/assets")
     .then((data) => {
-      appliances.value = data;
+      assets.value = data;
     })
     .catch((e) => {
       error.value = e.message;
@@ -47,7 +47,7 @@ function resetForm() {
 async function handleSubmit() {
   error.value = null;
   const payload = {
-    appliance_id: Number(form.appliance_id),
+    asset_id: Number(form.asset_id),
     sku: form.sku || null,
     name: form.name,
     description: form.description || null,
@@ -70,7 +70,7 @@ async function handleSubmit() {
 
 function handleEdit(item) {
   editingId.value = item.id;
-  form.appliance_id = String(item.appliance_id);
+  form.asset_id = String(item.asset_id);
   form.sku = item.sku || "";
   form.name = item.name;
   form.description = item.description || "";
@@ -90,8 +90,8 @@ async function handleDelete(id) {
   }
 }
 
-function applianceName(id) {
-  return appliances.value.find((a) => a.id === id)?.name || "—";
+function assetName(id) {
+  return assets.value.find((a) => a.id === id)?.name || "—";
 }
 </script>
 
@@ -104,10 +104,10 @@ function applianceName(id) {
       <form @submit.prevent="handleSubmit">
         <div class="form-grid">
           <div class="field">
-            <label>Appliance *</label>
-            <select v-model="form.appliance_id" required>
-              <option value="" disabled>Select an appliance</option>
-              <option v-for="a in appliances" :key="a.id" :value="a.id">{{ a.name }}</option>
+            <label>Asset *</label>
+            <select v-model="form.asset_id" required>
+              <option value="" disabled>Select an asset</option>
+              <option v-for="a in assets" :key="a.id" :value="a.id">{{ a.name }}</option>
             </select>
           </div>
           <div class="field">
@@ -166,7 +166,7 @@ function applianceName(id) {
         <table>
           <thead>
             <tr>
-              <th>Appliance</th>
+              <th>Asset</th>
               <th>Name</th>
               <th>SKU</th>
               <th>Interval</th>
@@ -178,7 +178,7 @@ function applianceName(id) {
           </thead>
           <tbody>
             <tr v-for="item in items" :key="item.id">
-              <td>{{ applianceName(item.appliance_id) }}</td>
+              <td>{{ assetName(item.asset_id) }}</td>
               <td>{{ item.name }}</td>
               <td class="muted">{{ item.sku || "—" }}</td>
               <td>{{ item.interval_months }} mo</td>
