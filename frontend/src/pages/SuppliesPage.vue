@@ -8,11 +8,10 @@ const emptyForm = {
   description: "",
   unit: "",
   quantity_in_stock: "",
-  maintenance_item_id: "",
+  unit_cost: "",
 };
 
 const supplies = ref([]);
-const maintenancePlans = ref([]);
 const form = reactive({ ...emptyForm });
 const editingId = ref(null);
 const error = ref(null);
@@ -22,14 +21,6 @@ function load() {
     .get("/supplies")
     .then((data) => {
       supplies.value = data;
-    })
-    .catch((e) => {
-      error.value = e.message;
-    });
-  api
-    .get("/maintenance-plans")
-    .then((data) => {
-      maintenancePlans.value = data;
     })
     .catch((e) => {
       error.value = e.message;
@@ -51,7 +42,7 @@ async function handleSubmit() {
     description: form.description || null,
     unit: form.unit || null,
     quantity_in_stock: form.quantity_in_stock === "" ? null : Number(form.quantity_in_stock),
-    maintenance_item_id: form.maintenance_item_id ? Number(form.maintenance_item_id) : null,
+    unit_cost: form.unit_cost === "" ? null : Number(form.unit_cost),
   };
   try {
     if (editingId.value) {
@@ -73,7 +64,7 @@ function handleEdit(supply) {
   form.description = supply.description || "";
   form.unit = supply.unit || "";
   form.quantity_in_stock = supply.quantity_in_stock ?? "";
-  form.maintenance_item_id = supply.maintenance_item_id ? String(supply.maintenance_item_id) : "";
+  form.unit_cost = supply.unit_cost ?? "";
 }
 
 async function handleDelete(id) {
@@ -85,11 +76,6 @@ async function handleDelete(id) {
   } catch (err) {
     error.value = err.message;
   }
-}
-
-function maintenancePlanLabel(id) {
-  const plan = maintenancePlans.value.find((m) => m.id === id);
-  return plan ? plan.name : "—";
 }
 </script>
 
@@ -118,13 +104,8 @@ function maintenancePlanLabel(id) {
             <input type="number" min="0" v-model="form.quantity_in_stock" />
           </div>
           <div class="field">
-            <label>Used for maintenance plan (optional)</label>
-            <select v-model="form.maintenance_item_id">
-              <option value="">None</option>
-              <option v-for="plan in maintenancePlans" :key="plan.id" :value="plan.id">
-                {{ plan.name }}
-              </option>
-            </select>
+            <label>Unit cost (optional)</label>
+            <input type="number" min="0" step="0.01" v-model="form.unit_cost" />
           </div>
         </div>
         <div class="field" style="margin-bottom: 0.75rem">
@@ -150,7 +131,7 @@ function maintenancePlanLabel(id) {
               <th>Name</th>
               <th>SKU</th>
               <th>Stock</th>
-              <th>Used for</th>
+              <th>Unit cost</th>
               <th></th>
             </tr>
           </thead>
@@ -159,7 +140,7 @@ function maintenancePlanLabel(id) {
               <td>{{ s.name }}</td>
               <td class="muted">{{ s.sku || "—" }}</td>
               <td class="muted">{{ s.quantity_in_stock ?? "—" }} {{ s.unit || "" }}</td>
-              <td class="muted">{{ maintenancePlanLabel(s.maintenance_item_id) }}</td>
+              <td class="muted">{{ s.unit_cost ?? "—" }}</td>
               <td class="row-actions">
                 <button @click="handleEdit(s)">Edit</button>
                 <button class="danger" @click="handleDelete(s.id)">Delete</button>

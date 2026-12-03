@@ -87,7 +87,9 @@ class MaintenancePlan(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     asset: Mapped["Asset"] = relationship(back_populates="maintenance_plans")
-    supplies: Mapped[list["Supply"]] = relationship(back_populates="maintenance_item")
+    plan_supplies: Mapped[list["MaintenancePlanSupply"]] = relationship(
+        back_populates="maintenance_plan", cascade="all, delete-orphan"
+    )
     replaced_by: Mapped[list["ExtraordinaryMaintenance"]] = relationship(
         back_populates="replaced_maintenance_item"
     )
@@ -100,7 +102,9 @@ class MaintenancePlan(Base):
 
 
 class Supply(Base):
-    """A consumable/part (insumo) used for maintenance, optionally tied to a specific maintenance plan."""
+    """A consumable/part (insumo) used for maintenance. Linked to the maintenance plans
+    that suggest it via the MaintenancePlanSupply join table (N:N — the same supply can
+    serve several plans, and a plan commonly suggests more than one supply)."""
 
     __tablename__ = "supplies"
 
@@ -110,15 +114,39 @@ class Supply(Base):
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     unit: Mapped[str | None] = mapped_column(String(40), nullable=True)
     quantity_in_stock: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    # Column/attribute still say "maintenance_item" even though the referenced table is
-    # now maintenance_plans — this FK is replaced outright by the MaintenancePlanSupply
-    # join table in the very next slice, so renaming it now would just be thrown away.
-    maintenance_item_id: Mapped[int | None] = mapped_column(
-        ForeignKey("maintenance_plans.id"), nullable=True
-    )
+    # For valuing stock on hand and estimating replacement cost. Nullable like the other
+    # cost fields in this app: retrofitted onto supplies that may already exist without
+    # this information on hand.
+    unit_cost: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
-    maintenance_item: Mapped["MaintenancePlan | None"] = relationship(back_populates="supplies")
+    # passive_deletes=True: supply_id is NOT NULL, so without this SQLAlchemy would try
+    # to null it out on delete (the default ORM disassociation behavior) and fail —
+    # instead, let the DB's ondelete="CASCADE" on MaintenancePlanSupply.supply_id do it.
+    plan_links: Mapped[list["MaintenancePlanSupply"]] = relationship(
+        back_populates="supply", passive_deletes=True
+    )
+
+
+class MaintenancePlanSupply(Base):
+    """Join table: which supplies a maintenance plan suggests, and how many of each
+    (default_quantity) to pre-fill when a work order is opened from that plan. Replaces
+    the old direct Supply.maintenance_item_id FK — a supply can serve several plans, and
+    a plan usually suggests more than one supply."""
+
+    __tablename__ = "maintenance_plan_supplies"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    maintenance_plan_id: Mapped[int] = mapped_column(
+        ForeignKey("maintenance_plans.id", ondelete="CASCADE"), nullable=False
+    )
+    supply_id: Mapped[int] = mapped_column(
+        ForeignKey("supplies.id", ondelete="CASCADE"), nullable=False
+    )
+    default_quantity: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
+
+    maintenance_plan: Mapped["MaintenancePlan"] = relationship(back_populates="plan_supplies")
+    supply: Mapped["Supply"] = relationship(back_populates="plan_links")
 
 
 class ExtraordinaryMaintenance(Base):

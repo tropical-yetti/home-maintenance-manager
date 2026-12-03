@@ -8,8 +8,6 @@ vi.mock("../src/api/client.js", () => ({
 import { api } from "../src/api/client.js";
 import SuppliesPage from "../src/pages/SuppliesPage.vue";
 
-const maintenanceItem = { id: 1, name: "Filter cleaning" };
-
 function sampleSupply(overrides = {}) {
   return {
     id: 1,
@@ -18,7 +16,7 @@ function sampleSupply(overrides = {}) {
     description: null,
     unit: "unit",
     quantity_in_stock: 3,
-    maintenance_item_id: 1,
+    unit_cost: "12.50",
     ...overrides,
   };
 }
@@ -27,10 +25,8 @@ function formInputs(wrapper) {
   return wrapper.find("form").findAll("input");
 }
 
-async function mountWithData(supplies = [], maintenanceItems = [maintenanceItem]) {
-  api.get.mockImplementation((path) =>
-    Promise.resolve(path === "/supplies" ? supplies : maintenanceItems)
-  );
+async function mountWithData(supplies = []) {
+  api.get.mockResolvedValue(supplies);
   const wrapper = mount(SuppliesPage);
   await flushPromises();
   return wrapper;
@@ -48,18 +44,18 @@ describe("SuppliesPage", () => {
     expect(wrapper.text()).toContain("No supplies yet.");
   });
 
-  it("lists supplies, resolving the linked maintenance item or falling back to '—'", async () => {
+  it("lists supplies, showing the unit cost or falling back to '—'", async () => {
     const wrapper = await mountWithData([
       sampleSupply(),
-      sampleSupply({ id: 2, name: "Generic grease", sku: null, maintenance_item_id: null }),
+      sampleSupply({ id: 2, name: "Generic grease", sku: null, unit_cost: null }),
     ]);
 
     const rows = wrapper.findAll("tbody tr");
-    expect(rows[0].text()).toContain("Filter cleaning");
+    expect(rows[0].text()).toContain("12.50");
     expect(rows[1].text()).toContain("—");
   });
 
-  it("creates a supply, nulling empty optional fields including the linked item", async () => {
+  it("creates a supply, nulling empty optional fields including unit cost", async () => {
     const wrapper = await mountWithData([]);
     api.post.mockResolvedValue({});
 
@@ -73,22 +69,22 @@ describe("SuppliesPage", () => {
       description: null,
       unit: null,
       quantity_in_stock: null,
-      maintenance_item_id: null,
+      unit_cost: null,
     });
   });
 
-  it("creates a supply linked to a maintenance item when one is selected", async () => {
+  it("creates a supply with a chosen unit cost", async () => {
     const wrapper = await mountWithData([]);
     api.post.mockResolvedValue({});
 
     await formInputs(wrapper)[0].setValue("Spare filter");
-    await wrapper.find("select").setValue("1");
+    await formInputs(wrapper)[4].setValue("9.99");
     await wrapper.find("form").trigger("submit.prevent");
     await flushPromises();
 
     expect(api.post).toHaveBeenCalledWith(
       "/supplies",
-      expect.objectContaining({ maintenance_item_id: 1 })
+      expect.objectContaining({ unit_cost: 9.99 })
     );
   });
 
@@ -102,7 +98,7 @@ describe("SuppliesPage", () => {
     expect(inputs[1].element.value).toBe("SPF-01");
     expect(inputs[2].element.value).toBe("unit");
     expect(inputs[3].element.value).toBe("3");
-    expect(wrapper.find("select").element.value).toBe("1");
+    expect(inputs[4].element.value).toBe("12.50");
   });
 
   it("saving while editing calls PUT with the edited values", async () => {

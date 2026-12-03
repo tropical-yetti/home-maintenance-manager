@@ -164,10 +164,17 @@ baked in at build time) explicitly instead of relying on the LAN defaults.
   `MaintenancePlansPage.vue`), the same way `Appliance` became `Asset`.
   `plan_type`/`interval_meter`/`last_performed_meter` from `PLAN.md` §3.3
   aren't added yet — see `DECISIONS.md` for why.
-- **Supply** — consumable/part catalog (insumos), optionally linked to a
-  maintenance plan (`maintenance_item_id` — still named after the old model;
-  deliberately not renamed since it's replaced outright by the
-  `MaintenancePlanSupply` join table in a future slice).
+- **Supply** — consumable/part catalog (insumos): name, SKU, description,
+  unit, stock quantity, and an optional `unit_cost` (for valuing stock on
+  hand and estimating replacement cost). Linked to the maintenance plans
+  that suggest it via the `MaintenancePlanSupply` join table below (N:N — a
+  supply can serve several plans, and a plan usually suggests more than
+  one supply); no dedicated UI yet for managing the links themselves (API
+  only, `/api/maintenance-plan-supplies`).
+- **MaintenancePlanSupply** — join table between `MaintenancePlan` and
+  `Supply`, with a `default_quantity` (how many of this supply to pre-fill
+  when a work order is opened from the plan, once `WorkOrder` exists).
+  Replaces the old direct `Supply.maintenance_item_id` FK.
 - **Forecast** — computed per maintenance plan from `last_performed_at +
   interval_months`; the Forecast page flags items as overdue / due soon / ok
   / unscheduled (this is the "notify about preventive maintenance" surface —
