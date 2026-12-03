@@ -66,9 +66,16 @@ host/port than that (e.g. behind a reverse proxy or tunnel).
 
 The navigation shell adapts to three breakpoints (`PLAN.md` §5.1): a fixed
 bottom nav bar on mobile (<768px), a toggleable drawer on tablet
-(768–1024px), and the full top bar on desktop (>1024px). Each page's own
-content (tables, forms) is not yet breakpoint-specific — that's deferred to
-a later slice (dynamic Asset form by category).
+(768–1024px), and the full top bar on desktop (>1024px).
+
+The Asset form (`/assets`) shows the odometer/meter fields by default only
+for category `vehicle` — other categories can still reveal them on demand
+via a "+ Track a meter reading" button, and they're never hidden once
+already set (e.g. editing an older asset from another category). Every
+other field (brand/model, warranty, location, parent asset, financials)
+stays available for every category — see `DECISIONS.md` for why this
+reads PLAN.md §5.1's "campos contextuais" as additive rather than
+exclusive per category.
 
 The WorkOrder form (`/work-orders`) opens as an overlay rather than being
 permanently inline on the page: a bottom sheet on mobile, a centered modal

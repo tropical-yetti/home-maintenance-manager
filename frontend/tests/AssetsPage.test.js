@@ -197,7 +197,7 @@ describe("AssetsPage", () => {
 
     await formInputs(wrapper)[0].setValue("Dryer");
     const file = new File(["pdf"], "manual.pdf", { type: "application/pdf" });
-    await setFileInput(formInputs(wrapper)[11], file); // first file input = instruction manual
+    await setFileInput(wrapper.find('input[type="file"]'), file); // first file input = instruction manual
     await wrapper.find("form").trigger("submit.prevent");
     await flushPromises();
 
@@ -229,8 +229,9 @@ describe("AssetsPage", () => {
     const wrapper = await mountWithAssets([]);
     api.post.mockResolvedValue({ id: 9 });
 
+    await formInputs(wrapper)[0].setValue("Car");
+    await formSelects(wrapper)[0].setValue("vehicle"); // reveals the odometer fields
     const inputs = formInputs(wrapper);
-    await inputs[0].setValue("Car");
     await inputs[9].setValue("15000"); // current meter
     await inputs[10].setValue("km"); // meter unit
     await wrapper.find("form").trigger("submit.prevent");
@@ -239,9 +240,46 @@ describe("AssetsPage", () => {
     expect(api.post).toHaveBeenCalledWith("/assets", {
       ...basePayload,
       name: "Car",
+      category: "vehicle",
       current_meter: 15000,
       meter_unit: "km",
     });
+  });
+
+  it("hides the meter/odometer fields by default outside the vehicle category", async () => {
+    const wrapper = await mountWithAssets([]);
+
+    expect(wrapper.text()).not.toContain("Current meter reading");
+    expect(wrapper.text()).toContain("Track a meter reading");
+
+    await formSelects(wrapper)[0].setValue("vehicle");
+
+    expect(wrapper.text()).toContain("Odometer reading");
+    expect(wrapper.text()).not.toContain("Track a meter reading");
+  });
+
+  it("reveals the meter fields on demand via the toggle button, for a non-vehicle category", async () => {
+    const wrapper = await mountWithAssets([]);
+
+    await wrapper
+      .findAll("form button[type='button']")
+      .find((b) => b.text() === "+ Track a meter reading")
+      .trigger("click");
+
+    expect(wrapper.text()).toContain("Current meter reading");
+  });
+
+  it("entering edit mode shows the meter fields immediately when already set, even outside vehicle", async () => {
+    const wrapper = await mountWithAssets([
+      sampleAsset({ category: "appliance", current_meter: 500, meter_unit: "hours" }),
+    ]);
+
+    await wrapper.find("tbody button").trigger("click"); // Edit
+
+    expect(wrapper.text()).toContain("Current meter reading");
+    const inputs = formInputs(wrapper);
+    expect(inputs[9].element.value).toBe("500");
+    expect(inputs[10].element.value).toBe("hours");
   });
 
   it("creates an asset with warranty/replacement/residual values", async () => {
