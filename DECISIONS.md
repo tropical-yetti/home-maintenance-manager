@@ -630,6 +630,54 @@ explicit user choice.
   the three nav containers independently rendering all 7 links, plus a
   manual read of the CSS against each breakpoint's rules.
 
+## 2026-12-03 — Asset "Almanac" page (PLAN.md §5.1)
+
+Second Fase 2 slice, picked over the other two remaining candidates
+(dynamic Asset form, WorkOrder as a bottom sheet) by explicit user choice
+— it was also the originally recommended one before the responsive shell
+slice took priority.
+
+- **Read-only aggregation page, not a new CRUD surface**: `/assets/:id/almanac`
+  pulls together data that already exists elsewhere (the asset's own
+  fields, its `work_orders`, its `children`) rather than introducing any
+  new backend endpoint or editable state. Editing an asset or a work order
+  still happens from `AssetsPage`/`WorkOrdersPage` exactly as before — this
+  page is purely a per-asset "dashboard" view, matching how PLAN.md
+  describes it as something to *exibir* (display), not to edit.
+- **No new backend filter endpoints**: there's no `GET /api/work-orders?asset_id=`
+  or `GET /api/assets?parent_id=`. The page fetches the full `/assets` and
+  `/work-orders` lists and filters client-side, same pattern already used
+  throughout the frontend (e.g. `WorkOrdersPage` resolving asset/plan/
+  provider names from fully-loaded lists). Justified by the same reasoning
+  as before: this is a household-scale dataset, not one that needs
+  server-side filtering yet.
+- **Cards on mobile, table on desktop/tablet for the timeline**, per
+  PLAN.md's own wording for the Almanac specifically. Same CSS-only
+  approach as the nav shell: both `.timeline-cards` and `.timeline-table`
+  render unconditionally in the template, and `@media (max-width: 767px)`
+  in `style.css` decides which is visible — no JS viewport detection.
+- **Manuals get their own "Attachments" card; receipts stay inline in the
+  timeline.** PLAN.md groups "sub-assets and manuals/receipts" together,
+  but a manual lives on the `Asset` itself (asset-level, undated) while a
+  receipt is intrinsically tied to one `WorkOrder` (an event, with a date).
+  Splitting them this way — asset-level attachments separate from the
+  dated history — reads more naturally than forcing both into one combined
+  list, and avoids duplicating each receipt in two different places.
+- **Sub-assets list links recursively to each child's own Almanac page**
+  (`/assets/:childId/almanac`), reusing the same component — a `building`
+  asset's sub-assets (e.g. "Roof", "Exterior paint") can each be drilled
+  into from their parent's page, and a sub-asset's own page in turn links
+  back up to its parent.
+- First use of `vue-router`'s `useRoute()`/dynamic route params and of
+  `<router-link>` outside `App.vue` in this codebase — `AssetsPage.vue`'s
+  test needed a router plugin added to its `mount()` call (previously
+  mounted with no router at all) to resolve the new "Almanac" link cleanly.
+- No live-UI browser verification this slice (same disclosed limitation as
+  every prior frontend-only slice) — relied on the new page's own test
+  coverage (asset header, parent/child linking, manuals, timeline
+  sorting/filtering/receipt-display, empty states) plus a manual read of
+  the breakpoint CSS.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the

@@ -69,7 +69,13 @@ bottom nav bar on mobile (<768px), a toggleable drawer on tablet
 (768–1024px), and the full top bar on desktop (>1024px). Each page's own
 content (tables, forms) is not yet breakpoint-specific — that's deferred to
 later, page-by-page slices (dynamic Asset form, WorkOrder as a bottom
-sheet, the Asset "Almanaque").
+sheet).
+
+Each asset has an "Almanac" page (`/assets/:id/almanac`, linked from the
+Assets table) showing its unified work order timeline (cards on mobile,
+table on desktop/tablet — `PLAN.md` §5.1), its sub-assets, and its attached
+manuals. It's read-only: editing still happens from the Assets/Work Orders
+pages.
 
 ### Running with Docker
 

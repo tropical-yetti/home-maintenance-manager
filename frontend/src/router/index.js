@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from "vue-router";
 import ForecastPage from "../pages/ForecastPage.vue";
 import AssetsPage from "../pages/AssetsPage.vue";
+import AssetAlmanacPage from "../pages/AssetAlmanacPage.vue";
 import MaintenancePlansPage from "../pages/MaintenancePlansPage.vue";
 import SuppliesPage from "../pages/SuppliesPage.vue";
 import WorkOrdersPage from "../pages/WorkOrdersPage.vue";
@@ -12,6 +13,7 @@ const router = createRouter({
   routes: [
     { path: "/", name: "forecast", component: ForecastPage },
     { path: "/assets", name: "assets", component: AssetsPage },
+    { path: "/assets/:id/almanac", name: "asset-almanac", component: AssetAlmanacPage },
     { path: "/maintenance-plans", name: "maintenance-plans", component: MaintenancePlansPage },
     { path: "/supplies", name: "supplies", component: SuppliesPage },
     { path: "/work-orders", name: "work-orders", component: WorkOrdersPage },

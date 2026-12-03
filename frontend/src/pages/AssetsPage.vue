@@ -399,6 +399,7 @@ function manualUrl(assetId, manualType, disposition = "inline") {
                 </div>
               </td>
               <td class="row-actions">
+                <router-link :to="`/assets/${a.id}/almanac`">Almanac</router-link>
                 <button @click="handleEdit(a)">Edit</button>
                 <button class="danger" @click="handleDelete(a.id)">Delete</button>
               </td>
