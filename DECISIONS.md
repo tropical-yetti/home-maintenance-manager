@@ -898,6 +898,51 @@ picking it.
   round-trip confirming the exact math end to end, and the updated
   frontend test coverage for both display locations.
 
+## 2026-12-03 — `GET /api/budget/forecast` (PLAN.md §4.2.B)
+
+Third Fase 3 slice, chosen over the history endpoint and the Budget page
+itself — backend-only, completing the financial "engine" before any UI for
+it, same framing the user used when picking this slice.
+
+- **Per-occurrence response, not just a monthly lump sum.** PLAN.md's own
+  completion criterion for this endpoint is identifying months with a
+  pile-up of due dates, which a single rounded total per month can't show
+  on its own — each `BudgetForecastMonth.due` entry names its plan/asset
+  and cost individually, with `total` as a convenience sum of that same
+  list, not a separately-computed figure.
+- **Bare list response (`list[BudgetForecastMonth]`)**, matching the
+  pre-existing `/api/forecast` endpoint's convention rather than wrapping
+  it in an envelope object — consistent with how this codebase already
+  shapes list-of-projections endpoints.
+- **Reuses `_plan_effective_cost` and `_round` from the budget-summary
+  slice** rather than duplicating the three-tier estimate fallback — same
+  "sem estimativa" semantics (`has_estimate: bool`) as `opex_prev`, just
+  flagged per-occurrence here (each occurrence already names its own
+  plan) instead of via a separate names list, since there's no single
+  aggregate to protect from being silently skewed.
+- **An overdue plan gets exactly one catch-up entry, clamped to the
+  current month** (`occurrence = max(next_due_at, today)`), not one entry
+  per missed historical interval. Performing a plan once resets its cycle
+  regardless of how overdue it was — generating, say, five retroactive
+  entries for a plan that's 15 months overdue on a 3-month cadence would
+  overstate the actual expected disbursement.
+- **Same exclusions as `opex_prev`, for the same reasons**: meter-only
+  plans (no `interval_months`, so no calendar cadence to project) and
+  plans with `next_due_at is None` (never performed) are excluded from
+  the forecast entirely, not flagged — and the forecast is scoped to
+  active assets only, same as every other budget endpoint.
+- **`months` is bounded (`Query(12, ge=1, le=60)`)** — unbounded would let
+  a caller request an arbitrarily long walk-forward loop per plan; 5 years
+  comfortably covers any realistic planning horizon for a household app.
+- **Tests filter by `maintenance_plan_id` across the full response**,
+  immune to the shared-session-DB contamination that forced the
+  budget-summary tests into a before/after delta strategy — each
+  occurrence already names its own plan, same pattern the pre-existing
+  `/api/forecast` tests already use, so no delta was needed here.
+- **No migration** — pure read-only projection over existing columns.
+- No frontend yet — the Budget page and the history endpoint remain
+  separate, not-yet-scheduled Fase 3 slices.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the

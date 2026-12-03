@@ -57,6 +57,18 @@ are excluded from the sum and named in `assets_without_estimate` /
 `plans_without_estimate` instead of silently counting as zero. No frontend
 yet — see `DECISIONS.md`.
 
+`GET /api/budget/forecast?months=12` (`PLAN.md` §4.2.B) complements the
+summary's smoothed monthly average with a month-by-month projection: for
+each active, time-cadenced `MaintenancePlan`, it walks forward from its
+`next_due_at` and places one entry per occurrence in the month it falls due
+(recurring at `interval_months` until the window ends), so a month with a
+pile-up of due dates is visible instead of averaged away. `months` defaults
+to 12 (1-60 allowed). An already-overdue plan gets a single catch-up entry
+in the current month, not one per missed interval — performing it once
+resets its cycle regardless of how overdue it was. Meter-only plans and
+plans never performed (no `next_due_at` yet) are excluded, same as the
+summary's `opex_prev`.
+
 Each `Asset` also exposes four computed financial indicators (`PLAN.md`
 §4.3): `monthly_capex_provision` (the same replacement-reserve amount the
 budget summary sums), `tco` (purchase value + all its own work orders'
