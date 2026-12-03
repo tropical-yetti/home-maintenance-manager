@@ -430,6 +430,61 @@ def test_forecast_excludes_plans_for_non_active_assets():
     assert all(f["id"] != plan["id"] for f in forecast)
 
 
+def test_forecast_flags_missing_supplies_below_default_quantity():
+    asset = client.post("/api/assets", json={"name": "Fridge"}).json()
+    plan = client.post(
+        "/api/maintenance-plans",
+        json={
+            "asset_id": asset["id"],
+            "sku": None,
+            "name": "Gasket replacement",
+            "description": None,
+            "interval_months": 12,
+        },
+    ).json()
+    low_stock_supply = client.post(
+        "/api/supplies", json={"name": "Gasket", "sku": None, "quantity_in_stock": 1}
+    ).json()
+    ok_stock_supply = client.post(
+        "/api/supplies", json={"name": "Screws", "sku": None, "quantity_in_stock": 10}
+    ).json()
+    untracked_supply = client.post(
+        "/api/supplies", json={"name": "Lubricant", "sku": None}
+    ).json()
+    client.post(
+        "/api/maintenance-plan-supplies",
+        json={
+            "maintenance_plan_id": plan["id"],
+            "supply_id": low_stock_supply["id"],
+            "default_quantity": 2,
+        },
+    )
+    client.post(
+        "/api/maintenance-plan-supplies",
+        json={
+            "maintenance_plan_id": plan["id"],
+            "supply_id": ok_stock_supply["id"],
+            "default_quantity": 2,
+        },
+    )
+    client.post(
+        "/api/maintenance-plan-supplies",
+        json={
+            "maintenance_plan_id": plan["id"],
+            "supply_id": untracked_supply["id"],
+            "default_quantity": 1,
+        },
+    )
+
+    forecast = client.get("/api/forecast").json()
+    entry = next(f for f in forecast if f["id"] == plan["id"])
+
+    assert len(entry["missing_supplies"]) == 1
+    assert entry["missing_supplies"][0]["supply_id"] == low_stock_supply["id"]
+    assert entry["missing_supplies"][0]["quantity_in_stock"] == 1
+    assert entry["missing_supplies"][0]["default_quantity"] == 2
+
+
 def test_sqlite_foreign_keys_pragma_is_enabled():
     from app.database import engine
 

@@ -216,7 +216,12 @@ baked in at build time) explicitly instead of relying on the LAN defaults.
   preventive maintenance" surface — currently an in-app dashboard, no
   email/push yet). Its "Log" button now creates a `WorkOrder`
   (`work_type=preventive`) under the hood instead of hitting a dedicated
-  completion endpoint.
+  completion endpoint. Each entry also carries an independent
+  `missing_supplies` list (PLAN.md §4.1.4) — any supply the plan suggests
+  via `MaintenancePlanSupply` whose `Supply.quantity_in_stock` has fallen
+  below the suggested `default_quantity`; a plan can have more than one at
+  once, and this is tracked separately from `status` (an otherwise-"ok"
+  plan can still be flagged for a low-stock part).
 - **Location** — a room/area of the property (optionally nested, e.g.
   "Backyard" > "Shed"). `Asset.location_id` references it; still no
   dedicated UI for managing locations themselves (API only — picking an

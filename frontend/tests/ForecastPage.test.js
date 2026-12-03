@@ -93,6 +93,26 @@ describe("ForecastPage", () => {
     expect(wrapper.text()).toContain("due within 30 days");
   });
 
+  it("shows a low-stock supply warning and counts it in the notification banner", () => {
+    mockForecast.value = [
+      {
+        ...sampleForecast()[2],
+        missing_supplies: [{ supply_id: 1, name: "Gasket", quantity_in_stock: 1, default_quantity: 2 }],
+      },
+    ];
+
+    const wrapper = mount(ForecastPage);
+
+    expect(wrapper.text()).toContain("1 maintenance item(s) with a low-stock supply");
+    expect(wrapper.find("tbody tr").text()).toContain("Gasket (1/2)");
+  });
+
+  it("shows a dash in the supplies column when nothing is missing", () => {
+    const wrapper = mount(ForecastPage);
+
+    expect(wrapper.findAll("tbody tr")[2].text()).toContain("—");
+  });
+
   it("shows meter interval and next-due-meter alongside time-based ones", () => {
     mockForecast.value = [
       {

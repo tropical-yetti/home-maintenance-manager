@@ -81,6 +81,15 @@ const sortedForecast = computed(() => {
 
 const overdueCount = computed(() => forecast.value.filter((f) => f.status === "overdue").length);
 const dueSoonCount = computed(() => forecast.value.filter((f) => f.status === "due_soon").length);
+// Independent of status (PLAN.md §4.1.4) — a plan that's otherwise "ok" can still
+// have a supply running low ahead of its next scheduled execution.
+const missingSupplyCount = computed(
+  () => forecast.value.filter((f) => f.missing_supplies?.length > 0).length
+);
+
+function missingSupplyLabel(f) {
+  return f.missing_supplies.map((s) => `${s.name} (${s.quantity_in_stock}/${s.default_quantity})`).join(", ");
+}
 </script>
 
 <template>
@@ -88,7 +97,7 @@ const dueSoonCount = computed(() => forecast.value.filter((f) => f.status === "d
     <div v-if="error" class="error-banner">{{ error }}</div>
 
     <div
-      v-if="overdueCount > 0 || dueSoonCount > 0"
+      v-if="overdueCount > 0 || dueSoonCount > 0 || missingSupplyCount > 0"
       class="card"
       :style="{ borderColor: overdueCount > 0 ? '#dc2626' : '#d97706' }"
     >
@@ -98,7 +107,11 @@ const dueSoonCount = computed(() => forecast.value.filter((f) => f.status === "d
           ><strong>{{ overdueCount }}</strong> maintenance item(s) overdue.
         </template>
         <template v-if="dueSoonCount > 0"
-          ><strong>{{ dueSoonCount }}</strong> maintenance item(s) due within 30 days.</template
+          ><strong>{{ dueSoonCount }}</strong> maintenance item(s) due within 30 days.
+        </template>
+        <template v-if="missingSupplyCount > 0"
+          ><strong>{{ missingSupplyCount }}</strong> maintenance item(s) with a low-stock
+          supply.</template
         >
       </p>
     </div>
@@ -134,6 +147,7 @@ const dueSoonCount = computed(() => forecast.value.filter((f) => f.status === "d
                 @sort="handleSort"
               />
               <th>Status</th>
+              <th>Supplies</th>
               <th>Log completion</th>
             </tr>
           </thead>
@@ -162,6 +176,12 @@ const dueSoonCount = computed(() => forecast.value.filter((f) => f.status === "d
                 <span :class="`status-badge status-${f.status}`">{{
                   STATUS_LABELS[f.status]
                 }}</span>
+              </td>
+              <td class="muted">
+                <span v-if="f.missing_supplies?.length > 0" title="Low on stock">
+                  ⚠ {{ missingSupplyLabel(f) }}
+                </span>
+                <template v-else>—</template>
               </td>
               <td>
                 <div class="row-actions">
