@@ -21,6 +21,10 @@ function sampleAsset(overrides = {}) {
     parent_id: null,
     instruction_manual_original_name: null,
     service_manual_original_name: null,
+    tco: null,
+    pct_life_used: null,
+    fatigue_index: null,
+    replacement_alert: null,
     ...overrides,
   };
 }
@@ -155,5 +159,47 @@ describe("AssetAlmanacPage", () => {
     const wrapper = await mountAt(1, { assets: [sampleAsset()] });
 
     expect(wrapper.text()).toContain("No work orders logged yet.");
+  });
+
+  it("shows TCO, life used, and fatigue index when the backend provides them", async () => {
+    const wrapper = await mountAt(1, {
+      assets: [
+        sampleAsset({ tco: "1200.00", pct_life_used: "50.00", fatigue_index: "0.30" }),
+      ],
+    });
+
+    expect(wrapper.text()).toContain("TCO: 1200.00");
+    expect(wrapper.text()).toContain("Life used: 50%");
+    expect(wrapper.text()).toContain("Fatigue index: 0.30");
+  });
+
+  it("omits the financial indicators line when none of the values are available", async () => {
+    const wrapper = await mountAt(1, { assets: [sampleAsset()] });
+
+    expect(wrapper.text()).not.toContain("TCO:");
+    expect(wrapper.text()).not.toContain("Life used:");
+    expect(wrapper.text()).not.toContain("Fatigue index:");
+  });
+
+  it("shows a warning badge for a 'warning' replacement alert", async () => {
+    const wrapper = await mountAt(1, { assets: [sampleAsset({ replacement_alert: "warning" })] });
+
+    const badge = wrapper.find(".status-badge");
+    expect(badge.text()).toBe("Replacement advised");
+    expect(badge.classes()).toContain("status-due_soon");
+  });
+
+  it("shows a critical badge for a 'critical' replacement alert", async () => {
+    const wrapper = await mountAt(1, { assets: [sampleAsset({ replacement_alert: "critical" })] });
+
+    const badge = wrapper.find(".status-badge");
+    expect(badge.text()).toBe("Critical: consider replacement");
+    expect(badge.classes()).toContain("status-overdue");
+  });
+
+  it("shows no alert badge when replacement_alert is null", async () => {
+    const wrapper = await mountAt(1, { assets: [sampleAsset()] });
+
+    expect(wrapper.find(".status-badge").exists()).toBe(false);
   });
 });

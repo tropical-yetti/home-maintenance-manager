@@ -43,6 +43,13 @@ class Asset(AssetBase):
     # server-generated on-disk name is an implementation detail, never exposed.
     instruction_manual_original_name: str | None = None
     service_manual_original_name: str | None = None
+    # Computed, not stored (PLAN.md §2.4/§4.3) — a single source of truth in
+    # app/models.py rather than re-derived in the frontend or duplicated elsewhere.
+    monthly_capex_provision: Decimal | None = None
+    tco: Decimal | None = None
+    pct_life_used: Decimal | None = None
+    fatigue_index: Decimal | None = None
+    replacement_alert: str | None = None  # "warning" | "critical" | None
 
 
 # ---------- MaintenancePlan ----------

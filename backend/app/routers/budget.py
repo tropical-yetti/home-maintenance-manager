@@ -18,16 +18,6 @@ def _round(value: Decimal) -> Decimal:
     return value.quantize(CENTS, rounding=ROUND_HALF_UP)
 
 
-def _asset_capex(asset: models.Asset) -> Decimal | None:
-    """PLAN.md §4.2.A.1: max(0, V_base - residual) / useful_life_months. None (rather
-    than silently 0) when there isn't enough data to amortize — the caller flags these
-    separately so the summary signals "sem estimativa" instead of masking the gap."""
-    base_value = asset.replacement_value if asset.replacement_value is not None else asset.purchase_value
-    if base_value is None or not asset.useful_life_months:
-        return None
-    return max(Decimal("0"), base_value - asset.residual_value) / asset.useful_life_months
-
-
 def _plan_effective_cost(plan: models.MaintenancePlan) -> tuple[Decimal, bool]:
     """PLAN.md §4.2.A.2's three-tier fallback. The bool is True once a real estimate was
     found (either the plan's own estimate or preventive history) — False means the 0.00
@@ -52,7 +42,7 @@ def get_budget_summary(db: Session) -> schemas.BudgetSummary:
 
     active_assets = db.query(models.Asset).filter(models.Asset.status == "active").all()
     for asset in active_assets:
-        contribution = _asset_capex(asset)
+        contribution = asset.monthly_capex_provision
         if contribution is None:
             assets_without_estimate.append(asset.name)
             continue

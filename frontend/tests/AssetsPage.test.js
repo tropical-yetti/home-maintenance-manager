@@ -42,6 +42,7 @@ function sampleAsset(overrides = {}) {
     meter_unit: null,
     instruction_manual_original_name: null,
     service_manual_original_name: null,
+    replacement_alert: null,
     ...overrides,
   };
 }
@@ -319,6 +320,25 @@ describe("AssetsPage", () => {
     expect(rows[0].text()).toContain("Residual 50.00");
     expect(rows[1].text()).toContain("—");
     expect(rows[1].text()).not.toContain("Residual 0.00");
+  });
+
+  it("shows a warning or critical badge in the Alert column based on replacement_alert", async () => {
+    const wrapper = await mountWithAssets([
+      sampleAsset({ replacement_alert: "warning" }),
+      sampleAsset({ id: 2, name: "Rug", replacement_alert: "critical" }),
+      sampleAsset({ id: 3, name: "Lamp" }),
+    ]);
+
+    const rows = wrapper.findAll("tbody tr");
+    const warningBadge = rows[0].find(".status-badge");
+    expect(warningBadge.text()).toBe("Warning");
+    expect(warningBadge.classes()).toContain("status-due_soon");
+
+    const criticalBadge = rows[1].find(".status-badge");
+    expect(criticalBadge.text()).toBe("Critical");
+    expect(criticalBadge.classes()).toContain("status-overdue");
+
+    expect(rows[2].find(".status-badge").exists()).toBe(false);
   });
 
   it("entering edit mode pre-fills the warranty/replacement/residual fields", async () => {
