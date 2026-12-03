@@ -170,6 +170,20 @@ real subprocess against a throwaway SQLite file — the rest of the suite
 builds its schema straight from the models (`conftest.py`), so nothing else
 would have caught a broken migration chain.
 
+## 2026-12-02 — `Location` and `ServiceProvider` landed standalone, ahead of `Asset`/`WorkOrder`
+
+Second slice of `PLAN.md`'s Fase 1, again split into its own PR. Both
+models, schemas, and CRUD routes (`/api/locations`, `/api/service-providers`)
+are new and don't touch any existing table — no migration risk, since
+nothing references them yet (that wiring — `Asset.location_id`,
+`WorkOrder.provider_id` — lands with `Asset`/`WorkOrder` themselves).
+`Location.parent_location_id` is self-referential (a room can nest under an
+area, e.g. "Backyard" > "Shed") and uses `ondelete="SET NULL"` directly on
+the FK, so SQLite itself detaches children when a parent location is
+deleted — unlike the two pre-existing FKs fixed in the SQLite-hardening PR
+above, there's no legacy data/constraint to migrate around here, so the
+clean DB-level approach was the simpler choice for a brand-new table.
+
 ## 2026-12-02 — Appliance gains warranty/replacement/residual value, skipping the Asset rename for now
 
 Third slice of `PLAN.md`'s Fase 1, again its own PR. Added
@@ -202,6 +216,22 @@ Deliberately *not* done in this slice, to keep it additive and low-risk:
   for `MaintenancePlan` — not needed for the CAPEX formula itself, which can
   just multiply by 12 at calculation time. Reconsider when `MaintenancePlan`
   lands.
+
+## 2026-12-02 — Independent migrations from parallel PRs need an `alembic merge`
+
+Merging PR #3 (`Location`/`ServiceProvider`) then PR #4 (Appliance CAPEX
+fields) produced two Alembic heads: both branches generated their migration
+against the same parent revision (`88b54092e4c8`) independently, so neither
+knew about the other. `alembic upgrade head` then fails outright with
+"Multiple head revisions are present." Fixed with a no-op merge migration
+(`alembic merge <head1> <head2>`) joining both into a single head.
+
+This is exactly what `tests/test_migrations.py` (added in the SQLite-
+hardening PR) was for — it caught this immediately on `uv run pytest` after
+resolving the merge conflict, before it ever reached `dev`. Expect this
+same situation every time two PRs that each add a migration land close
+together: run the test (or just `alembic heads`) after merging dev back in,
+and add a merge migration if there's more than one head.
 
 ## Deferred / open
 

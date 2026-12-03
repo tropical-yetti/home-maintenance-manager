@@ -116,3 +116,38 @@ class ExtraordinaryMaintenance(Base):
     replaced_maintenance_item: Mapped["MaintenanceItem | None"] = relationship(
         back_populates="replaced_by"
     )
+
+
+class Location(Base):
+    """A room or area of the property (e.g. 'Kitchen', 'Garage'), for organizing assets
+    physically. Standalone for now — PLAN.md's Fase 1 will later add Asset.location_id."""
+
+    __tablename__ = "locations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    parent_location_id: Mapped[int | None] = mapped_column(
+        ForeignKey("locations.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+    parent: Mapped["Location | None"] = relationship(
+        back_populates="children", remote_side=[id]
+    )
+    children: Mapped[list["Location"]] = relationship(back_populates="parent")
+
+
+class ServiceProvider(Base):
+    """A contractor/technician (plumber, electrician, appliance repair) — a lean contact
+    book, not a vendor-management module. Standalone for now — PLAN.md's Fase 1 will
+    later add WorkOrder.provider_id."""
+
+    __tablename__ = "service_providers"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(150), nullable=False)
+    specialty: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    phone: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    email: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

@@ -157,11 +157,17 @@ baked in at build time) explicitly instead of relying on the LAN defaults.
   currently an in-app dashboard, no email/push yet).
 - **Extraordinary maintenance** — unscheduled maintenance event tied to an
   appliance, optionally referencing a maintenance item it replaced.
+- **Location** — a room/area of the property (optionally nested, e.g.
+  "Backyard" > "Shed"). Standalone for now; no other entity references it
+  yet, and there's no UI for it yet either (API only).
+- **Service provider** — a lean contact book entry for a contractor/
+  technician (name, specialty, phone/email, notes). Standalone for now, same
+  as `Location`.
 
 This model is the current, shipped state. [`PLAN.md`](PLAN.md) describes
 where it's headed — generalizing `Appliance` into `Asset` (covering
-installations/structures, not just appliances), unifying maintenance
-history into `WorkOrder`s, and adding cost tracking for budget
-forecasting — rolled out as a series of smaller PRs rather than a single
-rewrite.
+installations/structures, not just appliances) that `Location` will attach
+to, unifying maintenance history into `WorkOrder`s that `ServiceProvider`
+will attach to, and adding cost tracking for budget forecasting — rolled
+out as a series of smaller PRs rather than a single rewrite.
 
