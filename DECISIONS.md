@@ -587,6 +587,49 @@ PDF-only asset manuals.
   `test_asset_manuals.py`) plus a direct curl round-trip confirming
   byte-for-byte content on download.
 
+## 2026-12-03 — Responsive navigation shell (PLAN.md §5.1/§5.2)
+
+First Fase 2 slice. Scoped to the navigation shell only — not a per-page
+grid/card retrofit — and picked over the other three Fase 2 candidates
+(dynamic Asset form, WorkOrder as a bottom sheet, Asset "Almanaque") by
+explicit user choice.
+
+- **Three breakpoints, CSS-only**: desktop (>1024px) gets no override at
+  all — PLAN.md §5.1 explicitly allows "barra superior completa" as a valid
+  desktop option, and the existing top bar already is one. Tablet
+  (768–1024px) gets a compact top bar plus a retractable drawer. Mobile
+  (<768px) gets a fixed bottom nav bar instead of any top bar. Which of the
+  three is visible is decided purely by `@media` queries in `style.css`;
+  `App.vue` only tracks the drawer's own open/closed state (`drawerOpen`),
+  not the viewport itself — no `window.innerWidth`/resize-listener logic.
+- **Navigation-only scope, deliberately**: PLAN.md's mobile wording names a
+  *navigation* pattern ("Barra Inferior Fixa"), while tablet/desktop mix in
+  grid language; read narrowly, so each page's internal content (tables,
+  forms) stays exactly as-is for now. Per-page layout work is left to the
+  three other Fase 2 tasks, which already each touch their own page's
+  structure.
+- **All 7 existing nav items shown in the bottom bar**, not a reduced set.
+  PLAN.md names only four conceptual mobile sections (Início/Alertas,
+  Ativos, Estoque, Orçamento), which don't map 1:1 onto the app's current
+  seven routes (no Budget page exists yet). Rather than inventing a "More"
+  overflow menu nobody asked for, the bar is horizontally scrollable and
+  shows everything, same as the full set in the old sub-640px layout it
+  replaces.
+- **No "+ OS" primary-action FAB** (PLAN.md §5.1 mentions one in the
+  mobile bottom nav's thumb zone). Skipped for now: its only point is a
+  quick-create shortcut into the WorkOrder flow, and that flow is itself
+  getting redesigned as a bottom sheet in a separate, not-yet-built slice.
+  A FAB that just navigates to `/work-orders` today would be redundant with
+  the "Work Orders" link already in the bar.
+- **Touch targets**: `@media (pointer: coarse) { .nav-link, button,
+  .drawer-toggle { min-height/width: 44px } }` per PLAN.md §5.2, applied
+  regardless of breakpoint since it's about input method, not screen size.
+- No live-UI browser verification this slice (same disclosed limitation as
+  prior frontend-only slices) — relied on `App.test.js`'s new coverage of
+  the drawer's open/close/overlay/navigate-closes behavior and on each of
+  the three nav containers independently rendering all 7 links, plus a
+  manual read of the CSS against each breakpoint's rules.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the

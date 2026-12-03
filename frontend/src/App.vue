@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useForecast } from "./composables/useForecast.js";
 
 const FORECAST_POLL_MS = 5 * 60 * 1000;
@@ -20,6 +20,14 @@ const upcomingCount = computed(
   () => forecast.value.filter((f) => f.status === "overdue" || f.status === "due_soon").length
 );
 
+// Drawer only applies at tablet widths (768-1024px, see style.css) — CSS hides the
+// toggle button itself outside that range, so there's no mobile/desktop state to track.
+const drawerOpen = ref(false);
+
+function closeDrawer() {
+  drawerOpen.value = false;
+}
+
 let pollInterval;
 onMounted(() => {
   loadForecast();
@@ -31,8 +39,16 @@ onUnmounted(() => clearInterval(pollInterval));
 <template>
   <div class="app-shell">
     <header class="app-header">
+      <button
+        type="button"
+        class="drawer-toggle"
+        aria-label="Toggle navigation"
+        @click="drawerOpen = !drawerOpen"
+      >
+        ☰
+      </button>
       <h1>Home Maintenance Manager</h1>
-      <nav>
+      <nav class="top-nav">
         <router-link
           v-for="item in navItems"
           :key="item.to"
@@ -47,8 +63,41 @@ onUnmounted(() => clearInterval(pollInterval));
         </router-link>
       </nav>
     </header>
+
+    <div v-if="drawerOpen" class="drawer-overlay" @click="closeDrawer" />
+    <nav class="drawer" :class="{ open: drawerOpen }">
+      <router-link
+        v-for="item in navItems"
+        :key="item.to"
+        :to="item.to"
+        class="nav-link"
+        active-class="active"
+        @click="closeDrawer"
+      >
+        {{ item.label }}
+        <span v-if="item.to === '/' && upcomingCount > 0" class="nav-badge">{{
+          upcomingCount
+        }}</span>
+      </router-link>
+    </nav>
+
     <main class="app-main">
       <router-view />
     </main>
+
+    <nav class="bottom-nav">
+      <router-link
+        v-for="item in navItems"
+        :key="item.to"
+        :to="item.to"
+        class="nav-link"
+        active-class="active"
+      >
+        {{ item.label }}
+        <span v-if="item.to === '/' && upcomingCount > 0" class="nav-badge">{{
+          upcomingCount
+        }}</span>
+      </router-link>
+    </nav>
   </div>
 </template>
