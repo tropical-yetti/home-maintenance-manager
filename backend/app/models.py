@@ -30,6 +30,16 @@ class Appliance(Base):
     purchase_value: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
     purchase_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     useful_life_years: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # warranty_expiry_date: lets a repair decision check "is this still covered?" before
+    # spending anything. replacement_value/residual_value feed PLAN.md's CAPEX monthly
+    # reserve formula (§4.2.A) directly; replacement_value is nullable (falls back to
+    # purchase_value when estimating current replacement cost), residual_value defaults
+    # to 0.00 (most household items are worth nothing at the end of their useful life).
+    warranty_expiry_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    replacement_value: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
+    residual_value: Mapped[Decimal] = mapped_column(
+        Numeric(10, 2), nullable=False, server_default="0.00"
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     maintenance_items: Mapped[list["MaintenanceItem"]] = relationship(

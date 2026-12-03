@@ -15,6 +15,9 @@ class ApplianceBase(BaseModel):
     purchase_value: Decimal | None = None
     purchase_date: date | None = None
     useful_life_years: int | None = None
+    warranty_expiry_date: date | None = None
+    replacement_value: Decimal | None = None
+    residual_value: Decimal = Decimal("0.00")
 
 
 class ApplianceCreate(ApplianceBase):

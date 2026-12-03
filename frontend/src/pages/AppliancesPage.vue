@@ -10,6 +10,9 @@ const emptyForm = {
   purchase_value: "",
   purchase_date: "",
   useful_life_years: "",
+  warranty_expiry_date: "",
+  replacement_value: "",
+  residual_value: "0",
 };
 
 const appliances = ref([]);
@@ -67,6 +70,9 @@ async function handleSubmit() {
     purchase_value: form.purchase_value === "" ? null : form.purchase_value,
     purchase_date: form.purchase_date || null,
     useful_life_years: form.useful_life_years === "" ? null : Number(form.useful_life_years),
+    warranty_expiry_date: form.warranty_expiry_date || null,
+    replacement_value: form.replacement_value === "" ? null : form.replacement_value,
+    residual_value: form.residual_value === "" ? 0 : Number(form.residual_value),
   };
   try {
     let applianceId = editingId.value;
@@ -93,6 +99,9 @@ function handleEdit(appliance) {
   form.purchase_value = appliance.purchase_value ?? "";
   form.purchase_date = appliance.purchase_date || "";
   form.useful_life_years = appliance.useful_life_years ?? "";
+  form.warranty_expiry_date = appliance.warranty_expiry_date || "";
+  form.replacement_value = appliance.replacement_value ?? "";
+  form.residual_value = appliance.residual_value ?? "0";
   instructionManualFile.value = null;
   serviceManualFile.value = null;
   fileInputResetKey.value++;
@@ -137,6 +146,18 @@ function purchaseInfo(a) {
   if (a.purchase_value != null) parts.push(Number(a.purchase_value).toFixed(2));
   if (a.purchase_date) parts.push(a.purchase_date);
   if (a.useful_life_years != null) parts.push(`${a.useful_life_years}y`);
+  return parts.join(" • ") || "—";
+}
+
+// Residual value is omitted when it's the common default (0) to avoid cluttering every
+// row with "Residual 0.00" — it only shows up once someone actually sets it.
+function capexInfo(a) {
+  const parts = [];
+  if (a.warranty_expiry_date) parts.push(`Warranty until ${a.warranty_expiry_date}`);
+  if (a.replacement_value != null) parts.push(`Replacement ${Number(a.replacement_value).toFixed(2)}`);
+  if (a.residual_value != null && Number(a.residual_value) !== 0) {
+    parts.push(`Residual ${Number(a.residual_value).toFixed(2)}`);
+  }
   return parts.join(" • ") || "—";
 }
 
@@ -187,6 +208,20 @@ function manualUrl(applianceId, manualType, disposition = "inline") {
           <div class="field">
             <label>Useful life, in years (optional)</label>
             <input v-model="form.useful_life_years" type="number" step="1" min="0" />
+          </div>
+        </div>
+        <div class="form-grid" style="margin-bottom: 0.75rem">
+          <div class="field">
+            <label>Warranty expiry (optional)</label>
+            <input v-model="form.warranty_expiry_date" type="date" />
+          </div>
+          <div class="field">
+            <label>Replacement value (optional)</label>
+            <input v-model="form.replacement_value" type="number" step="0.01" min="0" />
+          </div>
+          <div class="field">
+            <label>Residual value</label>
+            <input v-model="form.residual_value" type="number" step="0.01" min="0" />
           </div>
         </div>
         <div class="form-grid" style="margin-bottom: 0.75rem">
@@ -247,6 +282,7 @@ function manualUrl(applianceId, manualType, disposition = "inline") {
               <th>Brand / Model</th>
               <th>Description</th>
               <th>Purchase</th>
+              <th>Warranty / Replacement</th>
               <th>Manuals</th>
               <th></th>
             </tr>
@@ -257,6 +293,7 @@ function manualUrl(applianceId, manualType, disposition = "inline") {
               <td class="muted">{{ brandModel(a) }}</td>
               <td class="muted">{{ a.description || "—" }}</td>
               <td class="muted">{{ purchaseInfo(a) }}</td>
+              <td class="muted">{{ capexInfo(a) }}</td>
               <td>
                 <div class="row-actions">
                   <template v-if="a.instruction_manual_original_name">

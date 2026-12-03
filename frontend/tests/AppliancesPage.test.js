@@ -18,6 +18,9 @@ function sampleAppliance(overrides = {}) {
     purchase_value: null,
     purchase_date: null,
     useful_life_years: null,
+    warranty_expiry_date: null,
+    replacement_value: null,
+    residual_value: "0.00",
     instruction_manual_original_name: null,
     service_manual_original_name: null,
     ...overrides,
@@ -81,6 +84,9 @@ describe("AppliancesPage", () => {
       purchase_value: null,
       purchase_date: null,
       useful_life_years: null,
+      warranty_expiry_date: null,
+      replacement_value: null,
+      residual_value: 0,
     });
     expect(api.upload).not.toHaveBeenCalled();
     expect(api.get).toHaveBeenCalledTimes(2); // initial load + reload after create
@@ -93,7 +99,7 @@ describe("AppliancesPage", () => {
 
     await formInputs(wrapper)[0].setValue("Dryer");
     const file = new File(["pdf"], "manual.pdf", { type: "application/pdf" });
-    await setFileInput(formInputs(wrapper)[6], file); // first file input = instruction manual
+    await setFileInput(formInputs(wrapper)[9], file); // first file input = instruction manual
     await wrapper.find("form").trigger("submit.prevent");
     await flushPromises();
 
@@ -120,7 +126,71 @@ describe("AppliancesPage", () => {
       purchase_value: 3499.9,
       purchase_date: "2024-03-15",
       useful_life_years: 10,
+      warranty_expiry_date: null,
+      replacement_value: null,
+      residual_value: 0,
     });
+  });
+
+  it("creates an appliance with warranty/replacement/residual values", async () => {
+    const wrapper = await mountWithAppliances([]);
+    api.post.mockResolvedValue({ id: 9 });
+
+    const inputs = formInputs(wrapper);
+    await inputs[0].setValue("Water heater");
+    await inputs[6].setValue("2027-06-01"); // warranty expiry
+    await inputs[7].setValue("1200.00"); // replacement value
+    await inputs[8].setValue("50.00"); // residual value
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+
+    expect(api.post).toHaveBeenCalledWith("/appliances", {
+      name: "Water heater",
+      brand: null,
+      model: null,
+      description: null,
+      purchase_value: null,
+      purchase_date: null,
+      useful_life_years: null,
+      warranty_expiry_date: "2027-06-01",
+      replacement_value: 1200,
+      residual_value: 50,
+    });
+  });
+
+  it("lists appliances showing warranty/replacement info, omitting a zero residual value", async () => {
+    const wrapper = await mountWithAppliances([
+      sampleAppliance({
+        warranty_expiry_date: "2027-06-01",
+        replacement_value: "1200.00",
+        residual_value: "50.00",
+      }),
+      sampleAppliance({ id: 2, name: "Rug" }),
+    ]);
+
+    const rows = wrapper.findAll("tbody tr");
+    expect(rows[0].text()).toContain("Warranty until 2027-06-01");
+    expect(rows[0].text()).toContain("Replacement 1200.00");
+    expect(rows[0].text()).toContain("Residual 50.00");
+    expect(rows[1].text()).toContain("—");
+    expect(rows[1].text()).not.toContain("Residual 0.00");
+  });
+
+  it("entering edit mode pre-fills the warranty/replacement/residual fields", async () => {
+    const wrapper = await mountWithAppliances([
+      sampleAppliance({
+        warranty_expiry_date: "2027-06-01",
+        replacement_value: "1200.00",
+        residual_value: "50.00",
+      }),
+    ]);
+
+    await wrapper.find("tbody button").trigger("click"); // Edit
+
+    const inputs = formInputs(wrapper);
+    expect(inputs[6].element.value).toBe("2027-06-01");
+    expect(inputs[7].element.value).toBe("1200.00");
+    expect(inputs[8].element.value).toBe("50.00");
   });
 
   it("lists appliances showing purchase info, falling back to '—'", async () => {
@@ -189,6 +259,9 @@ describe("AppliancesPage", () => {
       purchase_value: null,
       purchase_date: null,
       useful_life_years: null,
+      warranty_expiry_date: null,
+      replacement_value: null,
+      residual_value: 0,
     });
     expect(api.post).not.toHaveBeenCalled();
   });

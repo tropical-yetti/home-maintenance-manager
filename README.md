@@ -141,9 +141,10 @@ baked in at build time) explicitly instead of relying on the LAN defaults.
 - **Appliance** — name (required), brand/model (optional), free-text
   description (optional). Covers both branded appliances ("Vacuum cleaner" /
   "WAP Power Speed 2000") and generic items with no brand ("Rug"). Also
-  tracks purchase value, purchase date, and useful life in years (all
-  optional) — not used for anything yet, but laid in ahead of a future
-  depreciation feature.
+  tracks purchase value, purchase date, and useful life in years, plus
+  warranty expiry, replacement value, and residual value (all optional,
+  `residual_value` defaulting to `0.00`) — not used for any calculation yet,
+  but laid in ahead of `PLAN.md`'s CAPEX monthly-reserve forecast.
 - **Maintenance item** — a recurring maintenance task for an appliance: SKU
   (optional), name, description, interval in months. Covers both
   part-specific tasks ("Filter replacement", SKU `ABC123`, 12 months) and

@@ -184,6 +184,55 @@ deleted — unlike the two pre-existing FKs fixed in the SQLite-hardening PR
 above, there's no legacy data/constraint to migrate around here, so the
 clean DB-level approach was the simpler choice for a brand-new table.
 
+## 2026-12-02 — Appliance gains warranty/replacement/residual value, skipping the Asset rename for now
+
+Third slice of `PLAN.md`'s Fase 1, again its own PR. Added
+`warranty_expiry_date`, `replacement_value`, and `residual_value` (defaults
+to `0.00`) to `Appliance`, wired into the existing Appliances form/table
+like the earlier `purchase_value`/`purchase_date`/`useful_life_years`
+addition. Each field is justified on its own by `PLAN.md`'s own cutoff rule
+— `warranty_expiry_date` informs a repair-vs-claim-warranty decision,
+`replacement_value`/`residual_value` feed the CAPEX monthly-reserve formula
+(§4.2.A) — independent of the rest of the `Asset` model.
+
+Deliberately *not* done in this slice, to keep it additive and low-risk:
+
+- **No `category`/`status`/`parent_id` yet.** Adding a `category` field
+  that's always `"appliance"` (since the UI still only knows how to create
+  appliances) is plumbing with no visible use yet — exactly the kind of
+  thing the plan's own cutoff rule says to skip until it does something.
+- **No `Appliance` → `Asset` rename yet.** Renaming the table/model is
+  cheap; renaming the public route (`/api/appliances`) is not, since it
+  requires updating the frontend in the same PR to avoid breaking it —
+  that's a combined backend+frontend change, not the backend-only slice
+  this PR is. Planned as its own PR once there's an actual non-appliance
+  category to justify it.
+- **No `location_id` wiring.** `Location` (PR #3) isn't merged into `dev`
+  yet; wiring it in now would make this PR depend on that one merging
+  first, defeating the point of keeping PRs independent.
+- **No `useful_life_months`.** The existing `useful_life_years` already
+  works end-to-end (API + UI) and converting it to months only matters for
+  the finer-grained (meter-based) maintenance intervals `PLAN.md` describes
+  for `MaintenancePlan` — not needed for the CAPEX formula itself, which can
+  just multiply by 12 at calculation time. Reconsider when `MaintenancePlan`
+  lands.
+
+## 2026-12-02 — Independent migrations from parallel PRs need an `alembic merge`
+
+Merging PR #3 (`Location`/`ServiceProvider`) then PR #4 (Appliance CAPEX
+fields) produced two Alembic heads: both branches generated their migration
+against the same parent revision (`88b54092e4c8`) independently, so neither
+knew about the other. `alembic upgrade head` then fails outright with
+"Multiple head revisions are present." Fixed with a no-op merge migration
+(`alembic merge <head1> <head2>`) joining both into a single head.
+
+This is exactly what `tests/test_migrations.py` (added in the SQLite-
+hardening PR) was for — it caught this immediately on `uv run pytest` after
+resolving the merge conflict, before it ever reached `dev`. Expect this
+same situation every time two PRs that each add a migration land close
+together: run the test (or just `alembic heads`) after merging dev back in,
+and add a merge migration if there's more than one head.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the
