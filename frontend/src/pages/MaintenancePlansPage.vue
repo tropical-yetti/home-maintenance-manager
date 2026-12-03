@@ -8,7 +8,6 @@ const emptyForm = {
   name: "",
   description: "",
   interval_months: "",
-  quantity_in_stock: "",
   estimated_cost: "",
 };
 
@@ -52,7 +51,6 @@ async function handleSubmit() {
     name: form.name,
     description: form.description || null,
     interval_months: Number(form.interval_months),
-    quantity_in_stock: form.quantity_in_stock === "" ? null : Number(form.quantity_in_stock),
     estimated_cost: form.estimated_cost === "" ? null : form.estimated_cost,
   };
   try {
@@ -75,7 +73,6 @@ function handleEdit(plan) {
   form.name = plan.name;
   form.description = plan.description || "";
   form.interval_months = String(plan.interval_months);
-  form.quantity_in_stock = plan.quantity_in_stock ?? "";
   form.estimated_cost = plan.estimated_cost ?? "";
 }
 
@@ -127,15 +124,6 @@ function assetName(id) {
             <input type="number" min="1" v-model="form.interval_months" required />
           </div>
           <div class="field">
-            <label>Quantity in stock (optional)</label>
-            <input
-              type="number"
-              min="0"
-              v-model="form.quantity_in_stock"
-              placeholder="Spare parts on hand"
-            />
-          </div>
-          <div class="field">
             <label>Estimated cost (optional)</label>
             <input
               type="number"
@@ -170,7 +158,6 @@ function assetName(id) {
               <th>Name</th>
               <th>SKU</th>
               <th>Interval</th>
-              <th>Stock</th>
               <th>Est. cost</th>
               <th>Last performed</th>
               <th></th>
@@ -182,7 +169,6 @@ function assetName(id) {
               <td>{{ plan.name }}</td>
               <td class="muted">{{ plan.sku || "—" }}</td>
               <td>{{ plan.interval_months }} mo</td>
-              <td class="muted">{{ plan.quantity_in_stock ?? "—" }}</td>
               <td class="muted">{{ plan.estimated_cost != null ? Number(plan.estimated_cost).toFixed(2) : "—" }}</td>
               <td class="muted">{{ plan.last_performed_at || "never" }}</td>
               <td class="row-actions">

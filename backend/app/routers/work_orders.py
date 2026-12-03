@@ -1,0 +1,131 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from .. import models, schemas
+from ..database import get_db
+
+router = APIRouter(prefix="/api/work-orders", tags=["work-orders"])
+
+
+def _validate_refs(payload, db: Session):
+    if db.get(models.Asset, payload.asset_id) is None:
+        raise HTTPException(status_code=404, detail="Asset not found")
+    if payload.maintenance_plan_id is not None:
+        plan = db.get(models.MaintenancePlan, payload.maintenance_plan_id)
+        if plan is None:
+            raise HTTPException(status_code=404, detail="Maintenance plan not found")
+        if plan.asset_id != payload.asset_id:
+            raise HTTPException(
+                status_code=400, detail="Maintenance plan does not belong to this asset"
+            )
+    if payload.provider_id is not None:
+        if db.get(models.ServiceProvider, payload.provider_id) is None:
+            raise HTTPException(status_code=404, detail="Service provider not found")
+    for usage in payload.supply_usages:
+        if db.get(models.Supply, usage.supply_id) is None:
+            raise HTTPException(status_code=404, detail="Supply not found")
+
+
+def _adjust_stock(supply_id: int, delta: int, db: Session):
+    """delta negative consumes stock (allowed to go negative — it just means the part
+    wasn't in stock and was bought specifically for this), positive gives it back.
+    No-op for supplies that don't track stock at all (quantity_in_stock is None)."""
+    supply = db.get(models.Supply, supply_id)
+    if supply is not None and supply.quantity_in_stock is not None:
+        supply.quantity_in_stock += delta
+
+
+def _apply_plan_cycle(work_order: models.WorkOrder, db: Session):
+    """Performing a work order against a plan resets that plan's cycle, regardless of
+    work_type — a corrective repair or upgrade counts as performing the maintenance too,
+    same as a routine preventive completion, even if done ahead of schedule."""
+    if work_order.maintenance_plan_id is not None:
+        plan = db.get(models.MaintenancePlan, work_order.maintenance_plan_id)
+        plan.last_performed_at = work_order.performed_at
+
+
+@router.get("", response_model=list[schemas.WorkOrder])
+def list_work_orders(
+    asset_id: int | None = None,
+    maintenance_plan_id: int | None = None,
+    db: Session = Depends(get_db),
+):
+    query = db.query(models.WorkOrder)
+    if asset_id is not None:
+        query = query.filter(models.WorkOrder.asset_id == asset_id)
+    if maintenance_plan_id is not None:
+        query = query.filter(models.WorkOrder.maintenance_plan_id == maintenance_plan_id)
+    return query.order_by(models.WorkOrder.performed_at.desc()).all()
+
+
+@router.post("", response_model=schemas.WorkOrder, status_code=201)
+def create_work_order(payload: schemas.WorkOrderCreate, db: Session = Depends(get_db)):
+    _validate_refs(payload, db)
+    data = payload.model_dump(exclude={"supply_usages"})
+    work_order = models.WorkOrder(**data)
+    work_order.supply_usages = [
+        models.WorkOrderSupplyUsage(supply_id=u.supply_id, quantity_used=u.quantity_used)
+        for u in payload.supply_usages
+    ]
+    db.add(work_order)
+    db.commit()
+    db.refresh(work_order)
+
+    for usage in work_order.supply_usages:
+        _adjust_stock(usage.supply_id, -usage.quantity_used, db)
+    _apply_plan_cycle(work_order, db)
+    db.commit()
+    db.refresh(work_order)
+    return work_order
+
+
+@router.get("/{work_order_id}", response_model=schemas.WorkOrder)
+def get_work_order(work_order_id: int, db: Session = Depends(get_db)):
+    work_order = db.get(models.WorkOrder, work_order_id)
+    if work_order is None:
+        raise HTTPException(status_code=404, detail="Work order not found")
+    return work_order
+
+
+@router.put("/{work_order_id}", response_model=schemas.WorkOrder)
+def update_work_order(
+    work_order_id: int, payload: schemas.WorkOrderUpdate, db: Session = Depends(get_db)
+):
+    work_order = db.get(models.WorkOrder, work_order_id)
+    if work_order is None:
+        raise HTTPException(status_code=404, detail="Work order not found")
+    _validate_refs(payload, db)
+
+    # Reverse this work order's current effect on supply stock before applying the
+    # edited values — simpler and just as correct as diffing line-by-line, since the
+    # net result of "give back everything, then consume the new amounts" is identical.
+    for usage in work_order.supply_usages:
+        _adjust_stock(usage.supply_id, usage.quantity_used, db)
+
+    data = payload.model_dump(exclude={"supply_usages"})
+    for field, value in data.items():
+        setattr(work_order, field, value)
+    work_order.supply_usages = [
+        models.WorkOrderSupplyUsage(supply_id=u.supply_id, quantity_used=u.quantity_used)
+        for u in payload.supply_usages
+    ]
+    db.commit()
+    db.refresh(work_order)
+
+    for usage in work_order.supply_usages:
+        _adjust_stock(usage.supply_id, -usage.quantity_used, db)
+    _apply_plan_cycle(work_order, db)
+    db.commit()
+    db.refresh(work_order)
+    return work_order
+
+
+@router.delete("/{work_order_id}", status_code=204)
+def delete_work_order(work_order_id: int, db: Session = Depends(get_db)):
+    work_order = db.get(models.WorkOrder, work_order_id)
+    if work_order is None:
+        raise HTTPException(status_code=404, detail="Work order not found")
+    for usage in work_order.supply_usages:
+        _adjust_stock(usage.supply_id, usage.quantity_used, db)
+    db.delete(work_order)
+    db.commit()

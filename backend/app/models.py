@@ -61,7 +61,7 @@ class Asset(Base):
     maintenance_plans: Mapped[list["MaintenancePlan"]] = relationship(
         back_populates="asset", cascade="all, delete-orphan"
     )
-    extraordinary_maintenances: Mapped[list["ExtraordinaryMaintenance"]] = relationship(
+    work_orders: Mapped[list["WorkOrder"]] = relationship(
         back_populates="asset", cascade="all, delete-orphan"
     )
 
@@ -77,8 +77,12 @@ class MaintenancePlan(Base):
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     interval_months: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Derived/cache, updated from the most recent linked WorkOrder (any work_type —
+    # a corrective repair or upgrade against this plan resets its cycle too, same as a
+    # routine preventive completion). quantity_in_stock was removed here: suggested
+    # supplies (and their quantities) now live on MaintenancePlanSupply, and actual
+    # stock consumption is tracked per-Supply via WorkOrderSupplyUsage.
     last_performed_at: Mapped[date | None] = mapped_column(Date, nullable=True)
-    quantity_in_stock: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Expected total cost (labor + parts) of one occurrence of this task, feeding
     # PLAN.md's OPEX_prev budget projection (§4.2.A). Nullable: when unset, the
     # eventual budget calculation falls back to the historical average cost of past
@@ -90,9 +94,10 @@ class MaintenancePlan(Base):
     plan_supplies: Mapped[list["MaintenancePlanSupply"]] = relationship(
         back_populates="maintenance_plan", cascade="all, delete-orphan"
     )
-    replaced_by: Mapped[list["ExtraordinaryMaintenance"]] = relationship(
-        back_populates="replaced_maintenance_item"
-    )
+    # No cascade: a WorkOrder is a permanent historical record that must survive losing
+    # the plan it was logged against (see detach_dangling_references in
+    # routers/maintenance_plans.py), same as ExtraordinaryMaintenance before it.
+    work_orders: Mapped[list["WorkOrder"]] = relationship(back_populates="maintenance_plan")
 
     @property
     def next_due_at(self) -> date | None:
@@ -126,6 +131,9 @@ class Supply(Base):
     plan_links: Mapped[list["MaintenancePlanSupply"]] = relationship(
         back_populates="supply", passive_deletes=True
     )
+    usage_links: Mapped[list["WorkOrderSupplyUsage"]] = relationship(
+        back_populates="supply", passive_deletes=True
+    )
 
 
 class MaintenancePlanSupply(Base):
@@ -149,28 +157,61 @@ class MaintenancePlanSupply(Base):
     supply: Mapped["Supply"] = relationship(back_populates="plan_links")
 
 
-class ExtraordinaryMaintenance(Base):
-    """An unscheduled maintenance event, optionally recording which maintenance plan it replaced."""
+class WorkOrder(Base):
+    """A permanent, immutable record of one intervention performed on an asset — unifies
+    what used to be ExtraordinaryMaintenance (ad-hoc repairs) and MaintenancePlan
+    log-completion (routine preventive execution) into a single history."""
 
-    __tablename__ = "extraordinary_maintenances"
+    __tablename__ = "work_orders"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     asset_id: Mapped[int] = mapped_column(ForeignKey("assets.id"), nullable=False)
-    performed_at: Mapped[date] = mapped_column(Date, nullable=False)
-    description: Mapped[str] = mapped_column(Text, nullable=False)
-    # Same deliberate non-rename as Supply.maintenance_item_id above: this whole model
-    # (and this field with it) gets absorbed into WorkOrder.maintenance_plan_id once
-    # WorkOrder lands, so there's no point renaming it to "...plan_id" in between.
-    replaced_maintenance_item_id: Mapped[int | None] = mapped_column(
+    # Nullable: a corrective/upgrade work order doesn't have to be against a plan.
+    # When set, performing this work order resets that plan's cycle (last/next due).
+    maintenance_plan_id: Mapped[int | None] = mapped_column(
         ForeignKey("maintenance_plans.id"), nullable=True
     )
+    provider_id: Mapped[int | None] = mapped_column(
+        ForeignKey("service_providers.id", ondelete="SET NULL"), nullable=True
+    )
+    # "preventive" (scheduled plan execution), "corrective" (unscheduled repair),
+    # "upgrade" (extends life/value — CAPEX). Plain validated string, not a DB enum —
+    # see PLAN.md §2.2.
+    work_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    performed_at: Mapped[date] = mapped_column(Date, nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    cost: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, server_default="0.00")
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
-    asset: Mapped["Asset"] = relationship(back_populates="extraordinary_maintenances")
-    replaced_maintenance_item: Mapped["MaintenancePlan | None"] = relationship(
-        back_populates="replaced_by"
+    asset: Mapped["Asset"] = relationship(back_populates="work_orders")
+    maintenance_plan: Mapped["MaintenancePlan | None"] = relationship(
+        back_populates="work_orders"
     )
+    provider: Mapped["ServiceProvider | None"] = relationship()
+    supply_usages: Mapped[list["WorkOrderSupplyUsage"]] = relationship(
+        back_populates="work_order", cascade="all, delete-orphan"
+    )
+
+
+class WorkOrderSupplyUsage(Base):
+    """One supply actually consumed by a WorkOrder, and how much — not limited to what
+    the plan suggests via MaintenancePlanSupply: a work order can use any supply, in any
+    quantity, covering repairs that reach beyond the originally scheduled parts."""
+
+    __tablename__ = "work_order_supply_usages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    work_order_id: Mapped[int] = mapped_column(
+        ForeignKey("work_orders.id", ondelete="CASCADE"), nullable=False
+    )
+    supply_id: Mapped[int] = mapped_column(
+        ForeignKey("supplies.id", ondelete="CASCADE"), nullable=False
+    )
+    quantity_used: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    work_order: Mapped["WorkOrder"] = relationship(back_populates="supply_usages")
+    supply: Mapped["Supply"] = relationship(back_populates="usage_links")
 
 
 class Location(Base):
@@ -194,8 +235,7 @@ class Location(Base):
 
 class ServiceProvider(Base):
     """A contractor/technician (plumber, electrician, appliance repair) — a lean contact
-    book, not a vendor-management module. Standalone for now — PLAN.md's Fase 1 will
-    later add WorkOrder.provider_id."""
+    book, not a vendor-management module. Referenced (optionally) by WorkOrder.provider_id."""
 
     __tablename__ = "service_providers"
 

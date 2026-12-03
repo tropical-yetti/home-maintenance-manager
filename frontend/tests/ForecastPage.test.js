@@ -20,6 +20,7 @@ function sampleForecast() {
   return [
     {
       id: 1,
+      asset_id: 10,
       asset_name: "Washing Machine",
       name: "Filter cleaning",
       interval_months: 6,
@@ -133,8 +134,12 @@ describe("ForecastPage", () => {
     await firstRow.find("button.primary").trigger("click");
     await flushPromises();
 
-    expect(api.post).toHaveBeenCalledWith("/maintenance-plans/1/log-completion", {
+    expect(api.post).toHaveBeenCalledWith("/work-orders", {
+      asset_id: 10,
+      maintenance_plan_id: 1,
+      work_type: "preventive",
       performed_at: "2026-01-15",
+      description: "Filter cleaning",
     });
     expect(mockLoadForecast).toHaveBeenCalled();
   });

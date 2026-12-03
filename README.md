@@ -4,7 +4,7 @@
 
 A minimal full-stack app for tracking assets (appliances, vehicles, and
 other property), their recurring maintenance plans, supplies, maintenance
-forecasts, and extraordinary (unscheduled) maintenance events.
+forecasts, and the work orders (scheduled or not) performed on them.
 
 - `backend/` — FastAPI + SQLAlchemy + SQLite
 - `frontend/` — Vue 3 (Vite)
@@ -159,7 +159,9 @@ baked in at build time) explicitly instead of relying on the LAN defaults.
   generic tasks with no SKU ("Washing", 6 months). Also tracks an optional
   estimated cost (labor + parts per occurrence) — the input `PLAN.md`'s
   `OPEX_prev` budget projection (§4.2.A) needs; not used in any calculation
-  yet. This is the evolution of what used to be a dedicated `MaintenanceItem`
+  yet. `last_performed_at` is a derived cache, updated from the most recent
+  `WorkOrder` logged against the plan (any `work_type`). This is the
+  evolution of what used to be a dedicated `MaintenanceItem`
   model — renamed per `PLAN.md` (`/api/maintenance-plans`,
   `MaintenancePlansPage.vue`), the same way `Appliance` became `Asset`.
   `plan_type`/`interval_meter`/`last_performed_meter` from `PLAN.md` §3.3
@@ -173,27 +175,40 @@ baked in at build time) explicitly instead of relying on the LAN defaults.
   only, `/api/maintenance-plan-supplies`).
 - **MaintenancePlanSupply** — join table between `MaintenancePlan` and
   `Supply`, with a `default_quantity` (how many of this supply to pre-fill
-  when a work order is opened from the plan, once `WorkOrder` exists).
-  Replaces the old direct `Supply.maintenance_item_id` FK.
+  when a work order is opened from the plan). Replaces the old direct
+  `Supply.maintenance_item_id` FK.
+- **WorkOrder** — a permanent record of one intervention performed on an
+  asset: `work_type` (`preventive`/`corrective`/`upgrade`), date, required
+  description, cost (defaulting to `0.00`), optional notes, an optional
+  `maintenance_plan_id` (performing a work order against a plan resets that
+  plan's cycle, regardless of `work_type`) and an optional `provider_id`
+  (which `ServiceProvider` did the work). Unifies what used to be two
+  separate things: the old `ExtraordinaryMaintenance` model (ad-hoc repairs)
+  and `MaintenancePlan`'s `log-completion` endpoint (routine preventive
+  execution) — both are gone now, replaced by `/api/work-orders` and
+  `WorkOrdersPage.vue`. Still deferred (their prerequisites don't exist
+  yet): `meter_at_execution`, `extends_life_months`, and a receipt
+  attachment — see `DECISIONS.md`.
+- **WorkOrderSupplyUsage** — which supplies a work order actually consumed,
+  and how much; decrements `Supply.quantity_in_stock` (allowed to go
+  negative — see `DECISIONS.md`). Not limited to what the plan suggests via
+  `MaintenancePlanSupply`: a work order can use any supply, in any quantity.
 - **Forecast** — computed per maintenance plan from `last_performed_at +
   interval_months`; the Forecast page flags items as overdue / due soon / ok
   / unscheduled (this is the "notify about preventive maintenance" surface —
-  currently an in-app dashboard, no email/push yet).
-- **Extraordinary maintenance** — unscheduled maintenance event tied to an
-  asset, optionally referencing a maintenance plan it replaced
-  (`replaced_maintenance_item_id` — same deliberate non-rename as above,
-  pending `WorkOrder`).
+  currently an in-app dashboard, no email/push yet). Its "Log" button now
+  creates a `WorkOrder` (`work_type=preventive`) under the hood instead of
+  hitting a dedicated completion endpoint.
 - **Location** — a room/area of the property (optionally nested, e.g.
   "Backyard" > "Shed"). `Asset.location_id` references it; still no
   dedicated UI for managing locations themselves (API only — picking an
   existing one is done from the Asset form's dropdown).
 - **Service provider** — a lean contact book entry for a contractor/
-  technician (name, specialty, phone/email, notes). Standalone for now;
-  nothing references it yet (that wiring lands with `WorkOrder`).
+  technician (name, specialty, phone/email, notes). Referenced (optionally)
+  by `WorkOrder.provider_id`.
 
 This model is the current, shipped state. [`PLAN.md`](PLAN.md) describes
-where it's still headed — unifying maintenance history into `WorkOrder`s
-that `ServiceProvider` will attach to, and adding the budget-forecasting
-calculations themselves — rolled out as a series of smaller PRs rather than
-a single rewrite.
+where it's still headed — adding the budget-forecasting calculations
+themselves — rolled out as a series of smaller PRs rather than a single
+rewrite.
 

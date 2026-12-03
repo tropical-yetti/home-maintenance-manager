@@ -9,14 +9,14 @@ router = APIRouter(prefix="/api/maintenance-plans", tags=["maintenance-plans"])
 
 def detach_dangling_references(plan_id: int, db: Session):
     """Before a MaintenancePlan is deleted (directly, or via its asset cascading), null
-    out any ExtraordinaryMaintenance rows still pointing to it — it's a historical,
-    standalone record and should survive losing the plan it referenced, and with PRAGMA
-    foreign_keys=ON, leaving a dangling reference would make the delete fail outright
-    instead of just going unnoticed. (MaintenancePlanSupply rows need no such handling:
-    their FK is ondelete="CASCADE", so the database removes them on its own.)"""
-    db.query(models.ExtraordinaryMaintenance).filter(
-        models.ExtraordinaryMaintenance.replaced_maintenance_item_id == plan_id
-    ).update({"replaced_maintenance_item_id": None})
+    out any WorkOrder rows still pointing to it — it's a permanent historical record and
+    should survive losing the plan it referenced, and with PRAGMA foreign_keys=ON,
+    leaving a dangling reference would make the delete fail outright instead of just
+    going unnoticed. (MaintenancePlanSupply rows need no such handling: their FK is
+    ondelete="CASCADE", so the database removes them on its own.)"""
+    db.query(models.WorkOrder).filter(models.WorkOrder.maintenance_plan_id == plan_id).update(
+        {"maintenance_plan_id": None}
+    )
 
 
 @router.get("", response_model=list[schemas.MaintenancePlan])
@@ -72,23 +72,3 @@ def delete_maintenance_plan(plan_id: int, db: Session = Depends(get_db)):
     detach_dangling_references(plan_id, db)
     db.delete(plan)
     db.commit()
-
-
-@router.post("/{plan_id}/log-completion", response_model=schemas.MaintenancePlan)
-def log_completion(
-    plan_id: int, payload: schemas.MaintenanceCompletion, db: Session = Depends(get_db)
-):
-    """Record that this maintenance plan's task was just performed, resetting its forecast."""
-    plan = db.get(models.MaintenancePlan, plan_id)
-    if plan is None:
-        raise HTTPException(status_code=404, detail="Maintenance plan not found")
-    plan.last_performed_at = payload.performed_at
-    # Consumes one unit of whatever's being tracked (e.g. a spare filter). Allowed to go
-    # negative/below zero: that just means it wasn't in stock and was bought specifically
-    # for this maintenance — it must never block logging the maintenance itself. Plans not
-    # tracking stock at all (quantity_in_stock is None) are left untouched.
-    if plan.quantity_in_stock is not None:
-        plan.quantity_in_stock -= 1
-    db.commit()
-    db.refresh(plan)
-    return plan

@@ -76,10 +76,10 @@ def delete_asset(asset_id: int, db: Session = Depends(get_db)):
     asset = db.get(models.Asset, asset_id)
     if asset is None:
         raise HTTPException(status_code=404, detail="Asset not found")
-    # Deleting the asset cascades to its own maintenance items (ORM-level
-    # cascade="all, delete-orphan"), but a Supply or another asset's
-    # ExtraordinaryMaintenance can still reference one of those items — detach those
-    # references first so the cascade doesn't fail under PRAGMA foreign_keys=ON.
+    # Deleting the asset cascades to its own maintenance plans (ORM-level
+    # cascade="all, delete-orphan"), but another asset's WorkOrder can still reference
+    # one of those plans — detach those references first so the cascade doesn't fail
+    # under PRAGMA foreign_keys=ON.
     for plan in asset.maintenance_plans:
         detach_dangling_references(plan.id, db)
     if asset.instruction_manual_filename:

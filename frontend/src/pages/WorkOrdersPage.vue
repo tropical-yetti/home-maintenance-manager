@@ -1,0 +1,275 @@
+<script setup>
+import { computed, onMounted, reactive, ref, watch } from "vue";
+import { api } from "../api/client.js";
+
+const WORK_TYPES = ["preventive", "corrective", "upgrade"];
+
+const emptyForm = {
+  asset_id: "",
+  maintenance_plan_id: "",
+  provider_id: "",
+  work_type: "corrective",
+  performed_at: "",
+  description: "",
+  cost: "",
+  notes: "",
+};
+
+const workOrders = ref([]);
+const assets = ref([]);
+const maintenancePlans = ref([]);
+const providers = ref([]);
+const supplies = ref([]);
+const form = reactive({ ...emptyForm });
+const supplyUsages = reactive([]);
+const editingId = ref(null);
+const error = ref(null);
+
+function load() {
+  api
+    .get("/work-orders")
+    .then((data) => {
+      workOrders.value = data;
+    })
+    .catch((e) => {
+      error.value = e.message;
+    });
+  api.get("/assets").then((data) => (assets.value = data));
+  api.get("/maintenance-plans").then((data) => (maintenancePlans.value = data));
+  api.get("/service-providers").then((data) => (providers.value = data));
+  api.get("/supplies").then((data) => (supplies.value = data));
+}
+
+onMounted(load);
+
+const plansForAsset = computed(() =>
+  maintenancePlans.value.filter((plan) => String(plan.asset_id) === String(form.asset_id))
+);
+
+// flush: "sync" matters here, same as the old ExtraordinaryMaintenancesPage: handleEdit()
+// below sets asset_id and then maintenance_plan_id in the same synchronous block, and the
+// default deferred flush would run this watcher afterward and wipe the value back out.
+watch(
+  () => form.asset_id,
+  () => {
+    form.maintenance_plan_id = "";
+  },
+  { flush: "sync" }
+);
+
+function resetForm() {
+  Object.assign(form, emptyForm);
+  supplyUsages.splice(0, supplyUsages.length);
+  editingId.value = null;
+}
+
+function addSupplyUsageRow() {
+  supplyUsages.push({ supply_id: "", quantity_used: "1" });
+}
+
+function removeSupplyUsageRow(index) {
+  supplyUsages.splice(index, 1);
+}
+
+async function handleSubmit() {
+  error.value = null;
+  const payload = {
+    asset_id: Number(form.asset_id),
+    maintenance_plan_id: form.maintenance_plan_id ? Number(form.maintenance_plan_id) : null,
+    provider_id: form.provider_id ? Number(form.provider_id) : null,
+    work_type: form.work_type,
+    performed_at: form.performed_at,
+    description: form.description,
+    cost: form.cost === "" ? "0.00" : form.cost,
+    notes: form.notes || null,
+    supply_usages: supplyUsages
+      .filter((usage) => usage.supply_id !== "")
+      .map((usage) => ({
+        supply_id: Number(usage.supply_id),
+        quantity_used: Number(usage.quantity_used),
+      })),
+  };
+  try {
+    if (editingId.value) {
+      await api.put(`/work-orders/${editingId.value}`, payload);
+    } else {
+      await api.post("/work-orders", payload);
+    }
+    resetForm();
+    load();
+  } catch (err) {
+    error.value = err.message;
+  }
+}
+
+function handleEdit(workOrder) {
+  editingId.value = workOrder.id;
+  form.asset_id = String(workOrder.asset_id);
+  form.maintenance_plan_id = workOrder.maintenance_plan_id
+    ? String(workOrder.maintenance_plan_id)
+    : "";
+  form.provider_id = workOrder.provider_id ? String(workOrder.provider_id) : "";
+  form.work_type = workOrder.work_type;
+  form.performed_at = workOrder.performed_at;
+  form.description = workOrder.description;
+  form.cost = workOrder.cost ?? "";
+  form.notes = workOrder.notes || "";
+  supplyUsages.splice(0, supplyUsages.length);
+  for (const usage of workOrder.supply_usages) {
+    supplyUsages.push({
+      supply_id: String(usage.supply_id),
+      quantity_used: String(usage.quantity_used),
+    });
+  }
+}
+
+async function handleDelete(id) {
+  if (!confirm("Delete this work order?")) return;
+  error.value = null;
+  try {
+    await api.del(`/work-orders/${id}`);
+    load();
+  } catch (err) {
+    error.value = err.message;
+  }
+}
+
+function assetName(id) {
+  return assets.value.find((a) => a.id === id)?.name || "—";
+}
+
+function planName(id) {
+  if (!id) return "—";
+  return maintenancePlans.value.find((p) => p.id === id)?.name || "—";
+}
+
+function providerName(id) {
+  if (!id) return "—";
+  return providers.value.find((p) => p.id === id)?.name || "—";
+}
+</script>
+
+<template>
+  <div>
+    <div v-if="error" class="error-banner">{{ error }}</div>
+
+    <div class="card">
+      <h2>{{ editingId ? "Edit work order" : "New work order" }}</h2>
+      <form @submit.prevent="handleSubmit">
+        <div class="form-grid">
+          <div class="field">
+            <label>Asset *</label>
+            <select v-model="form.asset_id" required>
+              <option value="" disabled>Select an asset</option>
+              <option v-for="a in assets" :key="a.id" :value="a.id">{{ a.name }}</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Maintenance plan (optional)</label>
+            <select v-model="form.maintenance_plan_id" :disabled="!form.asset_id">
+              <option value="">None</option>
+              <option v-for="plan in plansForAsset" :key="plan.id" :value="plan.id">
+                {{ plan.name }}
+              </option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Type *</label>
+            <select v-model="form.work_type" required>
+              <option v-for="t in WORK_TYPES" :key="t" :value="t">{{ t }}</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Service provider (optional)</label>
+            <select v-model="form.provider_id">
+              <option value="">None</option>
+              <option v-for="p in providers" :key="p.id" :value="p.id">{{ p.name }}</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Date *</label>
+            <input type="date" v-model="form.performed_at" required />
+          </div>
+          <div class="field">
+            <label>Cost (optional)</label>
+            <input type="number" step="0.01" min="0" v-model="form.cost" placeholder="0.00" />
+          </div>
+        </div>
+        <div class="field" style="margin-bottom: 0.75rem">
+          <label>Description *</label>
+          <textarea
+            v-model="form.description"
+            placeholder="What happened and what was done"
+            required
+          />
+        </div>
+        <div class="field" style="margin-bottom: 0.75rem">
+          <label>Notes (optional)</label>
+          <textarea v-model="form.notes" />
+        </div>
+
+        <div class="field" style="margin-bottom: 0.75rem">
+          <label>Supplies used (optional)</label>
+          <div v-for="(usage, index) in supplyUsages" :key="index" class="form-grid">
+            <div class="field">
+              <select v-model="usage.supply_id">
+                <option value="" disabled>Select a supply</option>
+                <option v-for="s in supplies" :key="s.id" :value="s.id">{{ s.name }}</option>
+              </select>
+            </div>
+            <div class="field">
+              <input type="number" min="1" v-model="usage.quantity_used" />
+            </div>
+            <div class="field">
+              <button type="button" @click="removeSupplyUsageRow(index)">Remove</button>
+            </div>
+          </div>
+          <button type="button" @click="addSupplyUsageRow">Add supply</button>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="primary">
+            {{ editingId ? "Save changes" : "Add work order" }}
+          </button>
+          <button v-if="editingId" type="button" @click="resetForm">Cancel</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Work orders</h2>
+      <p v-if="workOrders.length === 0" class="muted">No work orders yet.</p>
+      <div v-else class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Asset</th>
+              <th>Type</th>
+              <th>Plan</th>
+              <th>Provider</th>
+              <th>Description</th>
+              <th>Cost</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="wo in workOrders" :key="wo.id">
+              <td>{{ wo.performed_at }}</td>
+              <td>{{ assetName(wo.asset_id) }}</td>
+              <td class="muted">{{ wo.work_type }}</td>
+              <td class="muted">{{ planName(wo.maintenance_plan_id) }}</td>
+              <td class="muted">{{ providerName(wo.provider_id) }}</td>
+              <td>{{ wo.description }}</td>
+              <td class="muted">{{ Number(wo.cost).toFixed(2) }}</td>
+              <td class="row-actions">
+                <button @click="handleEdit(wo)">Edit</button>
+                <button class="danger" @click="handleDelete(wo.id)">Delete</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</template>

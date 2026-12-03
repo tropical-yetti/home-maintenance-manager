@@ -22,7 +22,7 @@ function testRouter() {
       { path: "/assets", component: Stub },
       { path: "/maintenance-plans", component: Stub },
       { path: "/supplies", component: Stub },
-      { path: "/extraordinary-maintenances", component: Stub },
+      { path: "/work-orders", component: Stub },
     ],
   });
 }
@@ -43,8 +43,8 @@ describe("App", () => {
     await router.isReady();
 
     const text = wrapper.text();
-    ["Forecast", "Assets", "Maintenance Plans", "Supplies", "Extraordinary Maintenances"].forEach(
-      (label) => expect(text).toContain(label)
+    ["Forecast", "Assets", "Maintenance Plans", "Supplies", "Work Orders"].forEach((label) =>
+      expect(text).toContain(label)
     );
   });
 
