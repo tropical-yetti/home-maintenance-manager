@@ -11,8 +11,8 @@ from ..storage import (
     ALLOWED_MANUAL_CONTENT_TYPE,
     MAX_MANUAL_SIZE_BYTES,
     delete_manual,
-    manual_path,
     save_manual,
+    stored_file_path,
 )
 from .maintenance_plans import detach_dangling_references
 
@@ -138,7 +138,7 @@ def download_manual(
 
     original_name = getattr(asset, f"{manual_type.value}_manual_original_name")
     return FileResponse(
-        manual_path(stored_name),
+        stored_file_path(stored_name),
         filename=original_name,
         media_type="application/pdf",
         content_disposition_type=disposition,

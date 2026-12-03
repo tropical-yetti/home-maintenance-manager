@@ -1,8 +1,18 @@
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Literal
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
 from ..database import get_db
+from ..storage import (
+    ALLOWED_RECEIPT_CONTENT_TYPES,
+    MAX_RECEIPT_SIZE_BYTES,
+    delete_receipt,
+    save_receipt,
+    stored_file_path,
+)
 
 router = APIRouter(prefix="/api/work-orders", tags=["work-orders"])
 
@@ -152,5 +162,69 @@ def delete_work_order(work_order_id: int, db: Session = Depends(get_db)):
     for usage in work_order.supply_usages:
         _adjust_stock(usage.supply_id, usage.quantity_used, db)
     _adjust_life_extension(work_order, db, sign=-1)
+    if work_order.receipt_filename:
+        delete_receipt(work_order.receipt_filename)
     db.delete(work_order)
     db.commit()
+
+
+@router.post("/{work_order_id}/receipt", response_model=schemas.WorkOrder)
+async def upload_receipt(
+    work_order_id: int, file: UploadFile = File(...), db: Session = Depends(get_db)
+):
+    work_order = db.get(models.WorkOrder, work_order_id)
+    if work_order is None:
+        raise HTTPException(status_code=404, detail="Work order not found")
+    if file.content_type not in ALLOWED_RECEIPT_CONTENT_TYPES:
+        raise HTTPException(status_code=400, detail="Only PDF, JPEG, or PNG files are allowed")
+
+    contents = await file.read()
+    if len(contents) > MAX_RECEIPT_SIZE_BYTES:
+        raise HTTPException(status_code=400, detail="File too large (max 20MB)")
+
+    if work_order.receipt_filename:
+        delete_receipt(work_order.receipt_filename)
+
+    work_order.receipt_filename = save_receipt(contents, file.content_type)
+    work_order.receipt_original_name = file.filename
+    db.commit()
+    db.refresh(work_order)
+    return work_order
+
+
+@router.get("/{work_order_id}/receipt")
+def download_receipt(
+    work_order_id: int,
+    disposition: Literal["inline", "attachment"] = "inline",
+    db: Session = Depends(get_db),
+):
+    work_order = db.get(models.WorkOrder, work_order_id)
+    if work_order is None:
+        raise HTTPException(status_code=404, detail="Work order not found")
+    if not work_order.receipt_filename:
+        raise HTTPException(status_code=404, detail="No receipt uploaded")
+
+    extension = work_order.receipt_filename.rsplit(".", 1)[-1]
+    media_type = {"pdf": "application/pdf", "jpg": "image/jpeg", "png": "image/png"}[extension]
+    return FileResponse(
+        stored_file_path(work_order.receipt_filename),
+        filename=work_order.receipt_original_name,
+        media_type=media_type,
+        content_disposition_type=disposition,
+    )
+
+
+@router.delete("/{work_order_id}/receipt", response_model=schemas.WorkOrder)
+def remove_receipt(work_order_id: int, db: Session = Depends(get_db)):
+    work_order = db.get(models.WorkOrder, work_order_id)
+    if work_order is None:
+        raise HTTPException(status_code=404, detail="Work order not found")
+
+    if work_order.receipt_filename:
+        delete_receipt(work_order.receipt_filename)
+
+    work_order.receipt_filename = None
+    work_order.receipt_original_name = None
+    db.commit()
+    db.refresh(work_order)
+    return work_order

@@ -196,6 +196,9 @@ class WorkOrder(WorkOrderBase):
     id: int
     created_at: datetime
     supply_usages: list[WorkOrderSupplyUsage] = []
+    # Original filename only (for display / knowing a receipt is attached); the
+    # server-generated on-disk name is an implementation detail, never exposed.
+    receipt_original_name: str | None = None
 
 
 # ---------- Location ----------

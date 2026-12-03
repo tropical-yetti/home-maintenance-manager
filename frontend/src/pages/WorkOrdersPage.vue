@@ -26,6 +26,10 @@ const form = reactive({ ...emptyForm });
 const supplyUsages = reactive([]);
 const editingId = ref(null);
 const error = ref(null);
+const receiptFile = ref(null);
+// Bumped on reset/edit so the file <input> remounts and visually clears — browsers
+// don't let JS set a file input's displayed value, only recreating the element does.
+const fileInputResetKey = ref(0);
 
 function load() {
   api
@@ -48,6 +52,10 @@ const plansForAsset = computed(() =>
   maintenancePlans.value.filter((plan) => String(plan.asset_id) === String(form.asset_id))
 );
 
+const editingWorkOrder = computed(() =>
+  editingId.value ? workOrders.value.find((w) => w.id === editingId.value) : null
+);
+
 // flush: "sync" matters here, same as the old ExtraordinaryMaintenancesPage: handleEdit()
 // below sets asset_id and then maintenance_plan_id in the same synchronous block, and the
 // default deferred flush would run this watcher afterward and wipe the value back out.
@@ -63,6 +71,35 @@ function resetForm() {
   Object.assign(form, emptyForm);
   supplyUsages.splice(0, supplyUsages.length);
   editingId.value = null;
+  receiptFile.value = null;
+  fileInputResetKey.value++;
+}
+
+async function uploadSelectedReceipt(workOrderId) {
+  if (receiptFile.value) {
+    await api.upload(`/work-orders/${workOrderId}/receipt`, receiptFile.value);
+  }
+}
+
+function onReceiptFileChange(event) {
+  receiptFile.value = event.target.files[0] || null;
+}
+
+async function handleRemoveReceipt() {
+  if (!editingId.value) return;
+  error.value = null;
+  try {
+    await api.del(`/work-orders/${editingId.value}/receipt`);
+    load();
+  } catch (err) {
+    error.value = err.message;
+  }
+}
+
+// disposition "inline" opens the file in the browser's own viewer (new tab);
+// "attachment" forces a save-as download instead.
+function receiptUrl(workOrderId, disposition = "inline") {
+  return api.url(`/work-orders/${workOrderId}/receipt?disposition=${disposition}`);
 }
 
 function addSupplyUsageRow() {
@@ -94,11 +131,14 @@ async function handleSubmit() {
       })),
   };
   try {
+    let workOrderId = editingId.value;
     if (editingId.value) {
       await api.put(`/work-orders/${editingId.value}`, payload);
     } else {
-      await api.post("/work-orders", payload);
+      const created = await api.post("/work-orders", payload);
+      workOrderId = created.id;
     }
+    await uploadSelectedReceipt(workOrderId);
     resetForm();
     load();
   } catch (err) {
@@ -127,6 +167,8 @@ function handleEdit(workOrder) {
       quantity_used: String(usage.quantity_used),
     });
   }
+  receiptFile.value = null;
+  fileInputResetKey.value++;
 }
 
 async function handleDelete(id) {
@@ -223,6 +265,24 @@ function providerName(id) {
         </div>
 
         <div class="field" style="margin-bottom: 0.75rem">
+          <label>Receipt (optional, PDF or photo)</label>
+          <div v-if="editingWorkOrder?.receipt_original_name" class="row-actions">
+            <a :href="receiptUrl(editingId)" target="_blank">
+              {{ editingWorkOrder.receipt_original_name }}
+            </a>
+            <a :href="receiptUrl(editingId, 'attachment')">Download</a>
+            <button type="button" class="danger" @click="handleRemoveReceipt">Remove</button>
+          </div>
+          <input
+            :key="`receipt-${fileInputResetKey}`"
+            type="file"
+            accept="application/pdf,image/jpeg,image/png"
+            capture="environment"
+            @change="onReceiptFileChange"
+          />
+        </div>
+
+        <div class="field" style="margin-bottom: 0.75rem">
           <label>Supplies used (optional)</label>
           <div v-for="(usage, index) in supplyUsages" :key="index" class="form-grid">
             <div class="field">
@@ -265,6 +325,7 @@ function providerName(id) {
               <th>Description</th>
               <th>Cost</th>
               <th>Meter</th>
+              <th>Receipt</th>
               <th></th>
             </tr>
           </thead>
@@ -278,6 +339,12 @@ function providerName(id) {
               <td>{{ wo.description }}</td>
               <td class="muted">{{ Number(wo.cost).toFixed(2) }}</td>
               <td class="muted">{{ wo.meter_at_execution ?? "—" }}</td>
+              <td>
+                <a v-if="wo.receipt_original_name" :href="receiptUrl(wo.id)" target="_blank">
+                  {{ wo.receipt_original_name }}
+                </a>
+                <span v-else class="muted">—</span>
+              </td>
               <td class="row-actions">
                 <button @click="handleEdit(wo)">Edit</button>
                 <button class="danger" @click="handleDelete(wo.id)">Delete</button>
