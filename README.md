@@ -57,6 +57,16 @@ are excluded from the sum and named in `assets_without_estimate` /
 `plans_without_estimate` instead of silently counting as zero. No frontend
 yet — see `DECISIONS.md`.
 
+Each `Asset` also exposes four computed financial indicators (`PLAN.md`
+§4.3): `monthly_capex_provision` (the same replacement-reserve amount the
+budget summary sums), `tco` (purchase value + all its own work orders'
+costs), `pct_life_used` (% of `useful_life_months` elapsed since
+`purchase_date`, can exceed 100), and `fatigue_index` (its own corrective
+costs in the last 12 months over its replacement/purchase value).
+`replacement_alert` is `"warning"` or `"critical"` when the asset looks
+due for replacement — shown in the Assets table's Alert column and on the
+Asset Almanac page.
+
 ### Frontend
 
 Requires Node.js (18+).

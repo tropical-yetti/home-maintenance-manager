@@ -829,6 +829,75 @@ backlog for a later slice.
   endpoint, and the history endpoint are separate, not-yet-scheduled Fase
   3 slices.
 
+## 2026-12-03 — Per-asset TCO/fatigue indicators (PLAN.md §4.3)
+
+Second Fase 3 slice, chosen over the forecast/history endpoints. Backend
+computed properties plus a small frontend display, in both the Assets
+table and the Asset Almanac — the user's own framing of this slice when
+picking it.
+
+- **Computed properties on the `Asset` model, exposed on the existing
+  `schemas.Asset`** — not a separate endpoint or response schema. PLAN.md
+  §2.4 names `monthly_capex_provision` specifically as its own worked
+  example of this pattern (model `@property` + Pydantic
+  `from_attributes=True`), and §4.3 itself says these are calculated "na
+  ficha de cada Asset" — i.e. wherever an Asset already renders, not a
+  dedicated analysis endpoint. This differs from `MaintenancePlanForecast`
+  (where `next_due_at`/`next_due_meter` live on a *separate* schema used
+  only by `/api/forecast`) — that precedent didn't apply here because
+  there's no separate "Asset analysis" listing endpoint planned; the
+  Assets table and Almanac both already consume plain `GET /api/assets`.
+- **`monthly_capex_provision` now the single source of truth for the
+  CAPEX term**: the budget summary slice's private `_asset_capex()`
+  function was deleted and `app/routers/budget.py` now calls
+  `asset.monthly_capex_provision` directly — exactly the "única fonte de
+  verdade" §2.4 asks for, and the kind of iterative refactor across slices
+  this project's practice already expects.
+- **Deliberately *not* rounded at the property level** (unlike the other
+  three — see below) — `monthly_capex_provision` feeds the budget
+  summary's sum across every active asset, which rounds once at the end
+  (see the previous slice's entry). Rounding here too would mean
+  double-rounding before that sum, compounding error across many assets
+  for no benefit (the raw Decimal is still precise to the cent once
+  divided evenly, and the frontend already formats every money field with
+  `.toFixed(2)` itself regardless of what the backend sends).
+- **`tco`/`pct_life_used`/`fatigue_index` *are* rounded to 2 decimals in
+  the property itself** — unlike `monthly_capex_provision`, none of these
+  three feed into any further aggregation anywhere in this codebase, so
+  there's no compounding-rounding concern, and rounding up front avoids a
+  long repeating-decimal string in the JSON response. `replacement_alert`'s
+  threshold checks run against this already-rounded `fatigue_index`/
+  `pct_life_used` — a negligible precision trade-off (a value exactly on
+  a rounding boundary could flip which side of 0.30/0.50/50% it lands on)
+  accepted for simplicity in a household app, not a line financial
+  statements get audited against.
+- **Every "no data" case returns `None`, never a silently-assumed
+  default** — `tco` is `None` without `purchase_value` (not "treat it as
+  0"), `pct_life_used` is `None` without both `purchase_date` and
+  `useful_life_months`, `fatigue_index` is `None` without a usable
+  `V_base`. Same "don't mask missing data" philosophy as the budget
+  summary's `assets_without_estimate` list, just expressed per-field
+  instead of as a separate flagged-names list (there's no aggregate here
+  to protect from being silently skewed).
+- **`replacement_alert` reuses the existing `status-badge` CSS classes**
+  (`status-due_soon` for "warning", `status-overdue` for "critical") on
+  both the Assets table (a new compact "Alert" column) and the Almanac
+  page's header card — no new badge styling introduced, same visual
+  language as the forecast due/overdue badges.
+- **Assets table gets only the compact badge, not the three raw
+  numbers** — adding `tco`/`pct_life_used`/`fatigue_index` as three more
+  columns to an already-dense table was judged not worth the clutter; the
+  Almanac page (the asset's actual "ficha") is where the full numbers are
+  shown, matching the missing-supply-alert precedent (ForecastPage got a
+  compact flag/column too, not the full underlying data).
+- **No migration** — pure computed properties over existing columns.
+- No live-UI browser verification this slice (same disclosed limitation
+  as every prior frontend-touching slice) — relied on the new backend
+  test file (`test_asset_financial_indicators.py`, 15 tests covering each
+  property's formula, fallback, and None cases) plus a manual curl
+  round-trip confirming the exact math end to end, and the updated
+  frontend test coverage for both display locations.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the

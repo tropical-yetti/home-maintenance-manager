@@ -71,6 +71,16 @@ function manualUrl(assetId, manualType, disposition = "inline") {
 function receiptUrl(workOrderId, disposition = "inline") {
   return api.url(`/work-orders/${workOrderId}/receipt?disposition=${disposition}`);
 }
+
+// PLAN.md §4.3's two independent alert conditions are already evaluated server-side
+// (Asset.replacement_alert) — this just maps the result to a label/badge class.
+function alertLabel(alert) {
+  return alert === "critical" ? "Critical: consider replacement" : "Replacement advised";
+}
+
+function alertBadgeClass(alert) {
+  return alert === "critical" ? "status-overdue" : "status-due_soon";
+}
 </script>
 
 <template>
@@ -93,6 +103,23 @@ function receiptUrl(workOrderId, disposition = "inline") {
           {{ [asset.brand, asset.model].filter(Boolean).join(" / ") }}
         </p>
         <p v-if="asset.description">{{ asset.description }}</p>
+        <p
+          v-if="asset.tco != null || asset.pct_life_used != null || asset.fatigue_index != null"
+          class="muted"
+        >
+          <template v-if="asset.tco != null">TCO: {{ Number(asset.tco).toFixed(2) }}</template>
+          <template v-if="asset.pct_life_used != null">
+            • Life used: {{ Number(asset.pct_life_used).toFixed(0) }}%
+          </template>
+          <template v-if="asset.fatigue_index != null">
+            • Fatigue index: {{ Number(asset.fatigue_index).toFixed(2) }}
+          </template>
+        </p>
+        <p v-if="asset.replacement_alert">
+          <span class="status-badge" :class="alertBadgeClass(asset.replacement_alert)">
+            {{ alertLabel(asset.replacement_alert) }}
+          </span>
+        </p>
       </div>
 
       <div class="card">

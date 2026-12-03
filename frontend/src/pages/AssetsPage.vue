@@ -228,6 +228,16 @@ function locationName(a) {
 function manualUrl(assetId, manualType, disposition = "inline") {
   return api.url(`/assets/${assetId}/manuals/${manualType}?disposition=${disposition}`);
 }
+
+// PLAN.md §4.3's two independent alert conditions are already evaluated server-side
+// (Asset.replacement_alert) — this just maps the result to a label/badge class.
+function alertLabel(alert) {
+  return alert === "critical" ? "Critical" : "Warning";
+}
+
+function alertBadgeClass(alert) {
+  return alert === "critical" ? "status-overdue" : "status-due_soon";
+}
 </script>
 
 <template>
@@ -397,6 +407,7 @@ function manualUrl(assetId, manualType, disposition = "inline") {
               <th>Purchase</th>
               <th>Meter</th>
               <th>Warranty / Replacement</th>
+              <th>Alert</th>
               <th>Manuals</th>
               <th></th>
             </tr>
@@ -410,6 +421,16 @@ function manualUrl(assetId, manualType, disposition = "inline") {
               <td class="muted">{{ purchaseInfo(a) }}</td>
               <td class="muted">{{ meterInfo(a) }}</td>
               <td class="muted">{{ capexInfo(a) }}</td>
+              <td>
+                <span
+                  v-if="a.replacement_alert"
+                  class="status-badge"
+                  :class="alertBadgeClass(a.replacement_alert)"
+                >
+                  {{ alertLabel(a.replacement_alert) }}
+                </span>
+                <span v-else class="muted">—</span>
+              </td>
               <td>
                 <div class="row-actions">
                   <template v-if="a.instruction_manual_original_name">

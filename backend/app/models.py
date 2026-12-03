@@ -1,11 +1,15 @@
 from datetime import date, datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from dateutil.relativedelta import relativedelta
 from sqlalchemy import Date, DateTime, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
+
+
+def _round2(value: Decimal) -> Decimal:
+    return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 class Asset(Base):
@@ -74,6 +78,73 @@ class Asset(Base):
     work_orders: Mapped[list["WorkOrder"]] = relationship(
         back_populates="asset", cascade="all, delete-orphan"
     )
+
+    @property
+    def _base_value(self) -> Decimal | None:
+        """PLAN.md §4.2.A.1/§4.3's shared "V_base": replacement_value, falling back to
+        purchase_value when the former isn't set."""
+        return self.replacement_value if self.replacement_value is not None else self.purchase_value
+
+    @property
+    def monthly_capex_provision(self) -> Decimal | None:
+        """PLAN.md §2.4's own named example, §4.2.A.1's formula: max(0, V_base -
+        residual) / useful_life_months. None when there isn't enough data to amortize —
+        callers (e.g. the budget summary) flag these separately rather than treating
+        them as a silent 0. Deliberately *not* rounded here: the budget summary sums
+        this across every active asset and rounds once at the end, to avoid compounding
+        rounding error across many small contributions (see DECISIONS.md)."""
+        if self._base_value is None or not self.useful_life_months:
+            return None
+        return max(Decimal("0"), self._base_value - self.residual_value) / self.useful_life_months
+
+    @property
+    def tco(self) -> Decimal | None:
+        """PLAN.md §4.3: Total Cost of Ownership = purchase_value + this asset's own
+        WorkOrder costs. None (not "purchase_value assumed 0") when purchase_value isn't
+        set — an incomplete TCO shouldn't masquerade as a complete, low one."""
+        if self.purchase_value is None:
+            return None
+        return _round2(self.purchase_value + sum((wo.cost for wo in self.work_orders), Decimal("0")))
+
+    @property
+    def pct_life_used(self) -> Decimal | None:
+        """PLAN.md §4.3: P_vida = months since purchase_date / useful_life_months * 100.
+        Can exceed 100 for an asset past its expected life — that's intended, not a bug."""
+        if self.purchase_date is None or not self.useful_life_months:
+            return None
+        elapsed = relativedelta(date.today(), self.purchase_date)
+        months_elapsed = elapsed.years * 12 + elapsed.months
+        return _round2(Decimal(months_elapsed) / self.useful_life_months * 100)
+
+    @property
+    def fatigue_index(self) -> Decimal | None:
+        """PLAN.md §4.3: I_fadiga = sum of this asset's corrective WorkOrder costs in the
+        last 12 months / V_base."""
+        if not self._base_value:
+            return None
+        one_year_ago = date.today() - relativedelta(months=12)
+        recent_corrective = sum(
+            (
+                wo.cost
+                for wo in self.work_orders
+                if wo.work_type == "corrective" and wo.performed_at >= one_year_ago
+            ),
+            Decimal("0"),
+        )
+        return _round2(recent_corrective / self._base_value)
+
+    @property
+    def replacement_alert(self) -> str | None:
+        """PLAN.md §4.3: the two conditions are independent on purpose, so a still-new
+        asset with high corrective fatigue (a "lemon") is still flagged even though it
+        hasn't reached 50% of its useful life."""
+        fatigue = self.fatigue_index
+        if fatigue is not None and fatigue >= Decimal("0.50"):
+            return "critical"
+        life_pct = self.pct_life_used
+        if life_pct is not None and life_pct >= 50 and fatigue is not None and fatigue >= Decimal("0.30"):
+            return "warning"
+        return None
 
 
 class MaintenancePlan(Base):
