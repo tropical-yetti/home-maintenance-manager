@@ -1,5 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createMemoryHistory, createRouter } from "vue-router";
 
 vi.mock("../src/api/client.js", () => ({
   api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), del: vi.fn(), upload: vi.fn(), url: vi.fn() },
@@ -7,6 +8,18 @@ vi.mock("../src/api/client.js", () => ({
 
 import { api } from "../src/api/client.js";
 import AssetsPage from "../src/pages/AssetsPage.vue";
+
+const Stub = { template: "<div>stub</div>" };
+
+function testRouter() {
+  return createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: "/assets", component: Stub },
+      { path: "/assets/:id/almanac", component: Stub },
+    ],
+  });
+}
 
 function sampleAsset(overrides = {}) {
   return {
@@ -50,7 +63,10 @@ async function mountWithAssets(assets = [], locations = []) {
   api.get.mockImplementation((path) =>
     Promise.resolve(path === "/locations" ? locations : assets)
   );
-  const wrapper = mount(AssetsPage);
+  const router = testRouter();
+  router.push("/assets");
+  await router.isReady();
+  const wrapper = mount(AssetsPage, { global: { plugins: [router] } });
   await flushPromises();
   return wrapper;
 }
@@ -111,6 +127,14 @@ describe("AssetsPage", () => {
     expect(rows[0].text()).toContain("Garage");
     expect(rows[1].text()).toContain("appliance • active");
     expect(rows[1].text()).toContain("—");
+  });
+
+  it("links each row to its asset's almanac page", async () => {
+    const wrapper = await mountWithAssets([sampleAsset({ id: 7 })]);
+
+    const link = wrapper.find("tbody a");
+    expect(link.text()).toBe("Almanac");
+    expect(link.attributes("href")).toBe("/assets/7/almanac");
   });
 
   it("creates an asset with null for empty optional fields", async () => {
