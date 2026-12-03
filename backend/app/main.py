@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .routers import (
     assets,
+    budget,
     forecast,
     locations,
     maintenance_plan_supplies,
@@ -55,6 +56,7 @@ app.include_router(forecast.router)
 app.include_router(work_orders.router)
 app.include_router(locations.router)
 app.include_router(service_providers.router)
+app.include_router(budget.router)
 
 
 @app.get("/api/health")

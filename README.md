@@ -47,6 +47,16 @@ or data migrations on its own). The test suite creates its schema directly
 from the models (see `tests/conftest.py`), independent of the migration
 chain, so it stays fast.
 
+`GET /api/budget/summary` (`PLAN.md` §4.2.A) returns the recommended
+monthly contribution — replacement reserve (`capex_mensal`), preventive
+maintenance (`opex_prev`), and a corrective-repair buffer (`buffer_opex`,
+1/12 of the last 12 months' corrective costs) — broken down by asset
+category. Active assets/plans lacking the data needed for an estimate
+(no `useful_life_months`/value, or no `estimated_cost`/preventive history)
+are excluded from the sum and named in `assets_without_estimate` /
+`plans_without_estimate` instead of silently counting as zero. No frontend
+yet — see `DECISIONS.md`.
+
 ### Frontend
 
 Requires Node.js (18+).
