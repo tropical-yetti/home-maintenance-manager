@@ -551,6 +551,42 @@ changes at all.
   shape each form sends matches what the already-tested backend endpoints
   expect) plus a direct curl round-trip against both endpoints.
 
+## 2026-12-03 — `WorkOrder` receipt attachment (PLAN.md §3.4)
+
+Twelfth slice, picking up the one remaining piece from the `WorkOrder`
+unification slice's original "still deferred" note: a receipt/invoice
+attachment, now that there's a reason to generalize `app/storage.py` beyond
+PDF-only asset manuals.
+
+- **`app/storage.py` generalized**: the path-resolution helper (previously
+  `manual_path`, PDF-manual-specific in name only) is now the shared
+  `stored_file_path`, used by both manuals and receipts; new
+  `save_receipt`/`delete_receipt` accept PDF *or* a camera photo (JPEG/PNG)
+  — unlike a manual, a receipt is commonly a phone photo taken on the spot
+  (PLAN.md §5.1's `capture="environment"` camera-capture UX), not a
+  pre-existing PDF. `save_manual`/`delete_manual` untouched, same behavior
+  as before.
+- **`WorkOrder.receipt_filename`/`receipt_original_name`** (new, both
+  nullable `String(255)`) — same split as `Asset`'s manual fields: only
+  `receipt_original_name` is exposed in the API response, the
+  server-generated `receipt_filename` is an internal implementation detail.
+  No data migration (both start `NULL` for every existing row).
+- **`POST`/`GET`/`DELETE /api/work-orders/{id}/receipt`** (new) — mirrors
+  `Asset`'s manual upload/download/delete endpoints exactly (upload replaces
+  and deletes the old file; delete endpoint nulls both fields and removes
+  the file from disk; `disposition=inline|attachment` query param on
+  download). `delete_work_order` also now cleans up the file from disk, same
+  as `delete_asset` already does for manuals.
+- **`WorkOrdersPage.vue`** gets the same upload-on-create pattern as
+  `AssetsPage.vue`: a file can be selected before the work order exists yet,
+  and is uploaded right after the create/update request succeeds (needs the
+  new row's `id` first).
+- No live-UI browser verification this slice (same disclosed limitation as
+  the two prior frontend-touching slices) — relied on the backend test
+  suite's full upload/download/replace/delete coverage (mirroring
+  `test_asset_manuals.py`) plus a direct curl round-trip confirming
+  byte-for-byte content on download.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the

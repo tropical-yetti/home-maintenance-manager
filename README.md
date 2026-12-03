@@ -200,8 +200,11 @@ baked in at build time) explicitly instead of relying on the LAN defaults.
   be two separate things: the old `ExtraordinaryMaintenance` model (ad-hoc
   repairs) and `MaintenancePlan`'s `log-completion` endpoint (routine
   preventive execution) — both are gone now, replaced by `/api/work-orders`
-  and `WorkOrdersPage.vue`. A receipt attachment is still deferred (its
-  prerequisites don't exist yet) — see `DECISIONS.md`.
+  and `WorkOrdersPage.vue`. Also supports an optional receipt attachment
+  (PDF or a camera photo — `POST`/`GET`/`DELETE /api/work-orders/{id}/receipt`),
+  mirroring `Asset`'s instruction/service manual upload pattern; only the
+  original filename is exposed (`receipt_original_name`), the stored
+  on-disk name is an implementation detail.
 - **WorkOrderSupplyUsage** — which supplies a work order actually consumed,
   and how much; decrements `Supply.quantity_in_stock` (allowed to go
   negative — see `DECISIONS.md`). Not limited to what the plan suggests via

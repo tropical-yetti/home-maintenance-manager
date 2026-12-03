@@ -209,6 +209,10 @@ class WorkOrder(Base):
     # work_type="upgrade": adds to Asset.useful_life_months.
     extends_life_months: Mapped[int | None] = mapped_column(Integer, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Uploaded receipt/invoice (PDF or a camera photo — see app/storage.py); only the
+    # server-generated on-disk filename and the original filename for display/download.
+    receipt_filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    receipt_original_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     asset: Mapped["Asset"] = relationship(back_populates="work_orders")

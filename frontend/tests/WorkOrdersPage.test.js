@@ -2,7 +2,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/api/client.js", () => ({
-  api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), del: vi.fn() },
+  api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), del: vi.fn(), upload: vi.fn(), url: vi.fn() },
 }));
 
 import { api } from "../src/api/client.js";
@@ -33,6 +33,7 @@ function sampleWorkOrder(overrides = {}) {
     extends_life_months: null,
     notes: null,
     supply_usages: [],
+    receipt_original_name: null,
     ...overrides,
   };
 }
@@ -52,6 +53,11 @@ async function mountWithData(workOrders = []) {
 
 function selects(wrapper) {
   return wrapper.find("form").findAll("select");
+}
+
+function setFileInput(input, file) {
+  Object.defineProperty(input.element, "files", { value: [file], configurable: true });
+  return input.trigger("change");
 }
 
 describe("WorkOrdersPage", () => {
@@ -197,6 +203,40 @@ describe("WorkOrdersPage", () => {
     expect(planSelect.element.value).toBe("10");
     expect(providerSelect.element.value).toBe("100");
     expect(wrapper.find('input[type="date"]').element.value).toBe("2026-01-10");
+  });
+
+  it("uploads the selected receipt after creating the work order", async () => {
+    const wrapper = await mountWithData([]);
+    api.post.mockResolvedValue({ id: 9 });
+    api.upload.mockResolvedValue({});
+
+    const [assetSelect] = selects(wrapper);
+    await assetSelect.setValue("1");
+    await wrapper.find('input[type="date"]').setValue("2026-02-01");
+    await wrapper.find("textarea").setValue("Belt snapped");
+    const file = new File(["pdf"], "receipt.pdf", { type: "application/pdf" });
+    await setFileInput(wrapper.find('input[type="file"]'), file);
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+
+    expect(api.upload).toHaveBeenCalledWith("/work-orders/9/receipt", file);
+  });
+
+  it("shows the existing receipt in edit mode with a remove action", async () => {
+    const wrapper = await mountWithData([
+      sampleWorkOrder({ receipt_original_name: "receipt.pdf" }),
+    ]);
+    api.del.mockResolvedValue({});
+
+    await wrapper.find("tbody button").trigger("click"); // Edit
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("receipt.pdf");
+
+    await wrapper.find("button.danger").trigger("click"); // Remove receipt
+    await flushPromises();
+
+    expect(api.del).toHaveBeenCalledWith("/work-orders/1/receipt");
   });
 
   it("deletes a work order after confirmation", async () => {
