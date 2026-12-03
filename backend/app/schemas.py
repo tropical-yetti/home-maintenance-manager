@@ -49,6 +49,7 @@ class MaintenanceItemBase(BaseModel):
     description: str | None = None
     interval_months: int
     quantity_in_stock: int | None = None
+    estimated_cost: Decimal | None = None
 
 
 class MaintenanceItemCreate(MaintenanceItemBase):

@@ -158,6 +158,48 @@ def test_maintenance_item_stock_quantity():
     assert updated["quantity_in_stock"] == 2
 
 
+def test_maintenance_item_estimated_cost_defaults_to_none_and_rounds_trips():
+    appliance = client.post("/api/appliances", json={"name": "Water filter system"}).json()
+
+    item = client.post(
+        "/api/maintenance-items",
+        json={
+            "appliance_id": appliance["id"],
+            "sku": "FILTER-01",
+            "name": "Filter replacement",
+            "description": None,
+            "interval_months": 12,
+        },
+    ).json()
+    assert item["estimated_cost"] is None
+
+    created = client.post(
+        "/api/maintenance-items",
+        json={
+            "appliance_id": appliance["id"],
+            "sku": "FILTER-02",
+            "name": "Membrane replacement",
+            "description": None,
+            "interval_months": 24,
+            "estimated_cost": "89.90",
+        },
+    ).json()
+    assert created["estimated_cost"] == "89.90"
+
+    updated = client.put(
+        f"/api/maintenance-items/{created['id']}",
+        json={
+            "appliance_id": appliance["id"],
+            "sku": "FILTER-02",
+            "name": "Membrane replacement",
+            "description": None,
+            "interval_months": 24,
+            "estimated_cost": "99.90",
+        },
+    ).json()
+    assert updated["estimated_cost"] == "99.90"
+
+
 def test_log_completion_decrements_stock():
     appliance = client.post("/api/appliances", json={"name": "Water filter system"}).json()
     item = client.post(

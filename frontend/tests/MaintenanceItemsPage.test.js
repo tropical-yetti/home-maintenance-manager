@@ -19,6 +19,7 @@ function sampleItem(overrides = {}) {
     description: null,
     interval_months: 6,
     quantity_in_stock: 2,
+    estimated_cost: null,
     last_performed_at: null,
     ...overrides,
   };
@@ -81,11 +82,46 @@ describe("MaintenanceItemsPage", () => {
       description: null,
       interval_months: 6,
       quantity_in_stock: null,
+      estimated_cost: null,
     });
   });
 
+  it("creates an item with an estimated cost", async () => {
+    const wrapper = await mountWithData([]);
+    api.post.mockResolvedValue({});
+
+    await wrapper.find("select").setValue("1");
+    const inputs = formInputs(wrapper);
+    await inputs[0].setValue("Filter cleaning");
+    await inputs[2].setValue("6"); // interval_months
+    await inputs[4].setValue("89.90"); // estimated_cost
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+
+    expect(api.post).toHaveBeenCalledWith("/maintenance-items", {
+      appliance_id: 1,
+      sku: null,
+      name: "Filter cleaning",
+      description: null,
+      interval_months: 6,
+      quantity_in_stock: null,
+      estimated_cost: 89.9,
+    });
+  });
+
+  it("lists items showing the estimated cost, falling back to '—'", async () => {
+    const wrapper = await mountWithData([
+      sampleItem({ estimated_cost: "89.90" }),
+      sampleItem({ id: 2 }),
+    ]);
+
+    const rows = wrapper.findAll("tbody tr");
+    expect(rows[0].text()).toContain("89.90");
+    expect(rows[1].text()).toContain("—");
+  });
+
   it("entering edit mode pre-fills every field", async () => {
-    const wrapper = await mountWithData([sampleItem()]);
+    const wrapper = await mountWithData([sampleItem({ estimated_cost: "89.90" })]);
 
     await wrapper.find("tbody button").trigger("click"); // Edit
 
@@ -95,6 +131,7 @@ describe("MaintenanceItemsPage", () => {
     expect(inputs[1].element.value).toBe("FLT-01");
     expect(inputs[2].element.value).toBe("6");
     expect(inputs[3].element.value).toBe("2");
+    expect(inputs[4].element.value).toBe("89.90");
   });
 
   it("saving while editing calls PUT with the edited values", async () => {
@@ -113,6 +150,7 @@ describe("MaintenanceItemsPage", () => {
       description: null,
       interval_months: 6,
       quantity_in_stock: 5,
+      estimated_cost: null,
     });
   });
 

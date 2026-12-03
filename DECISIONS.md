@@ -233,6 +233,22 @@ same situation every time two PRs that each add a migration land close
 together: run the test (or just `alembic heads`) after merging dev back in,
 and add a merge migration if there's more than one head.
 
+While verifying this chain, also hit "Ambiguous walk" from `alembic
+downgrade -1` right after the merge point — a relative single step is
+ambiguous once history has two parents to walk back through. Use the
+explicit revision ID instead (e.g. `alembic downgrade ad8177e8014c`) when
+downgrading at or after a merge revision.
+
+## 2026-12-02 — `MaintenanceItem.estimated_cost` added
+
+Added an optional `estimated_cost` (labor + parts, per occurrence) to
+`MaintenanceItem` — the one missing input for `PLAN.md`'s `OPEX_prev`
+budget projection (§4.2.A). Nullable: when unset, the eventual budget
+calculation falls back to the historical average cost of past preventive
+work orders for the item, or shows "no estimate" rather than guessing.
+Not used in any calculation yet — this slice only adds the field, the
+migration, and the form/table wiring in `MaintenanceItemsPage.vue`.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the

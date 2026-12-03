@@ -63,6 +63,11 @@ class MaintenanceItem(Base):
     interval_months: Mapped[int] = mapped_column(Integer, nullable=False)
     last_performed_at: Mapped[date | None] = mapped_column(Date, nullable=True)
     quantity_in_stock: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Expected total cost (labor + parts) of one occurrence of this task, feeding
+    # PLAN.md's OPEX_prev budget projection (§4.2.A). Nullable: when unset, the
+    # eventual budget calculation falls back to the historical average cost of past
+    # preventive WorkOrders for this item, or shows "no estimate" rather than guessing.
+    estimated_cost: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     appliance: Mapped["Appliance"] = relationship(back_populates="maintenance_items")
