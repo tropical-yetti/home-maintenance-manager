@@ -91,7 +91,7 @@ class SupplyBase(BaseModel):
     description: str | None = None
     unit: str | None = None
     quantity_in_stock: int | None = None
-    maintenance_item_id: int | None = None
+    unit_cost: Decimal | None = None
 
 
 class SupplyCreate(SupplyBase):
@@ -107,6 +107,29 @@ class Supply(SupplyBase):
 
     id: int
     created_at: datetime
+
+
+# ---------- MaintenancePlanSupply ----------
+
+
+class MaintenancePlanSupplyBase(BaseModel):
+    maintenance_plan_id: int
+    supply_id: int
+    default_quantity: int = 1
+
+
+class MaintenancePlanSupplyCreate(MaintenancePlanSupplyBase):
+    pass
+
+
+class MaintenancePlanSupplyUpdate(BaseModel):
+    default_quantity: int = 1
+
+
+class MaintenancePlanSupply(MaintenancePlanSupplyBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
 
 
 # ---------- ExtraordinaryMaintenance ----------

@@ -8,6 +8,7 @@ from .routers import (
     extraordinary_maintenances,
     forecast,
     locations,
+    maintenance_plan_supplies,
     maintenance_plans,
     service_providers,
     supplies,
@@ -48,6 +49,7 @@ app.add_middleware(
 
 app.include_router(assets.router)
 app.include_router(maintenance_plans.router)
+app.include_router(maintenance_plan_supplies.router)
 app.include_router(supplies.router)
 app.include_router(forecast.router)
 app.include_router(extraordinary_maintenances.router)

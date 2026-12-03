@@ -8,14 +8,12 @@ router = APIRouter(prefix="/api/maintenance-plans", tags=["maintenance-plans"])
 
 
 def detach_dangling_references(plan_id: int, db: Session):
-    """Before a MaintenancePlan is deleted (directly, or via its asset cascading),
-    null out any Supply/ExtraordinaryMaintenance rows still pointing to it. Both are
-    historical/standalone records and should survive losing the plan they referenced —
-    and with PRAGMA foreign_keys=ON, leaving a dangling reference would make the delete
-    fail outright instead of just going unnoticed."""
-    db.query(models.Supply).filter(models.Supply.maintenance_item_id == plan_id).update(
-        {"maintenance_item_id": None}
-    )
+    """Before a MaintenancePlan is deleted (directly, or via its asset cascading), null
+    out any ExtraordinaryMaintenance rows still pointing to it — it's a historical,
+    standalone record and should survive losing the plan it referenced, and with PRAGMA
+    foreign_keys=ON, leaving a dangling reference would make the delete fail outright
+    instead of just going unnoticed. (MaintenancePlanSupply rows need no such handling:
+    their FK is ondelete="CASCADE", so the database removes them on its own.)"""
     db.query(models.ExtraordinaryMaintenance).filter(
         models.ExtraordinaryMaintenance.replaced_maintenance_item_id == plan_id
     ).update({"replaced_maintenance_item_id": None})

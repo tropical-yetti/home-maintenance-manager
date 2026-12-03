@@ -670,7 +670,7 @@ def test_sqlite_foreign_keys_pragma_is_enabled():
     assert result == 1
 
 
-def test_deleting_maintenance_plan_detaches_linked_supply_instead_of_erroring():
+def test_deleting_maintenance_plan_cascades_to_plan_supply_link():
     asset = client.post("/api/assets", json={"name": "Water heater"}).json()
     item = client.post(
         "/api/maintenance-plans",
@@ -684,20 +684,19 @@ def test_deleting_maintenance_plan_detaches_linked_supply_instead_of_erroring():
     ).json()
     supply = client.post(
         "/api/supplies",
-        json={
-            "name": "Anode rod",
-            "sku": None,
-            "description": None,
-            "unit": "unit",
-            "quantity_in_stock": 3,
-            "maintenance_item_id": item["id"],
-        },
+        json={"name": "Anode rod", "sku": None, "description": None, "unit": "unit"},
+    ).json()
+    link = client.post(
+        "/api/maintenance-plan-supplies",
+        json={"maintenance_plan_id": item["id"], "supply_id": supply["id"]},
     ).json()
 
     response = client.delete(f"/api/maintenance-plans/{item['id']}")
 
     assert response.status_code == 204
-    assert client.get(f"/api/supplies/{supply['id']}").json()["maintenance_item_id"] is None
+    assert client.get(f"/api/maintenance-plan-supplies/{link['id']}").status_code == 404
+    # The supply itself is untouched — only the link row is gone.
+    assert client.get(f"/api/supplies/{supply['id']}").status_code == 200
 
 
 def test_deleting_maintenance_plan_detaches_extraordinary_maintenance_reference():
@@ -731,7 +730,7 @@ def test_deleting_maintenance_plan_detaches_extraordinary_maintenance_reference(
     assert reloaded_entry["replaced_maintenance_item_id"] is None
 
 
-def test_deleting_asset_detaches_linked_supply_instead_of_erroring():
+def test_deleting_asset_cascades_to_plan_supply_link():
     asset = client.post("/api/assets", json={"name": "Air conditioner"}).json()
     item = client.post(
         "/api/maintenance-plans",
@@ -745,17 +744,15 @@ def test_deleting_asset_detaches_linked_supply_instead_of_erroring():
     ).json()
     supply = client.post(
         "/api/supplies",
-        json={
-            "name": "Filter",
-            "sku": None,
-            "description": None,
-            "unit": "unit",
-            "quantity_in_stock": 2,
-            "maintenance_item_id": item["id"],
-        },
+        json={"name": "Filter", "sku": None, "description": None, "unit": "unit"},
+    ).json()
+    link = client.post(
+        "/api/maintenance-plan-supplies",
+        json={"maintenance_plan_id": item["id"], "supply_id": supply["id"]},
     ).json()
 
     response = client.delete(f"/api/assets/{asset['id']}")
 
     assert response.status_code == 204
-    assert client.get(f"/api/supplies/{supply['id']}").json()["maintenance_item_id"] is None
+    assert client.get(f"/api/maintenance-plan-supplies/{link['id']}").status_code == 404
+    assert client.get(f"/api/supplies/{supply['id']}").status_code == 200

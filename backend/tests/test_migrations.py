@@ -30,8 +30,12 @@ def test_migration_chain_runs_cleanly_from_scratch():
             row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
         }
         conn.close()
-        assert {"assets", "maintenance_plans", "supplies", "extraordinary_maintenances"} <= (
-            tables
-        )
+        assert {
+            "assets",
+            "maintenance_plans",
+            "supplies",
+            "maintenance_plan_supplies",
+            "extraordinary_maintenances",
+        } <= (tables)
     finally:
         Path(db_path).unlink(missing_ok=True)
