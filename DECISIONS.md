@@ -371,6 +371,64 @@ with the usual throwaway-DB ritual (upgrade → `PRAGMA foreign_key_list` →
 downgrade to `7cbfba69000e` → re-upgrade → `alembic check` on a separate
 fresh DB, zero drift).
 
+## 2026-12-03 — `ExtraordinaryMaintenance` and `log-completion` unified into `WorkOrder`
+
+Seventh slice of `PLAN.md`'s Fase 1, and the largest-blast-radius one yet —
+confirmed with the user before starting (see the scope question asked at
+the time), since unlike every prior slice it deletes an entire
+model/router/page, redesigns stock consumption, and changes the "log
+maintenance" UX flow. Full unification in one PR, per `PLAN.md` §3.4/§3.5:
+
+- **`WorkOrder`** (new) — `asset_id` (required), `maintenance_plan_id`
+  (nullable — performing a work order against a plan resets that plan's
+  cycle regardless of `work_type`), `provider_id` (nullable, `ondelete="SET
+  NULL"` — finally wires up `ServiceProvider`, unused since it landed),
+  `work_type` (`preventive`/`corrective`/`upgrade`), `performed_at`,
+  `description` (required), `cost` (default `0.00`), `notes`.
+- **`WorkOrderSupplyUsage`** (new) — replaces the old scalar
+  `MaintenancePlan.quantity_in_stock -= 1` approach with real per-line
+  `Supply.quantity_in_stock` consumption: a work order can use any number of
+  supplies, in any quantity, not just what `MaintenancePlanSupply` suggests.
+  Both FKs `ondelete="CASCADE"` (same new-table pattern as
+  `MaintenancePlanSupply`); `Supply.usage_links` needed the same
+  `passive_deletes=True` fix `plan_links` needed last slice.
+- **Removed**: `ExtraordinaryMaintenance` (model, router,
+  `ExtraordinaryMaintenancesPage.vue`), `MaintenancePlan.quantity_in_stock`,
+  and the `/maintenance-plans/{id}/log-completion` endpoint. The
+  `WorkOrdersPage.vue` + `/api/work-orders` CRUD replaces all three.
+  `ForecastPage.vue`'s one-click "Log" button is unchanged from the user's
+  perspective — it now POSTs a `WorkOrder` (`work_type=preventive`,
+  `description` defaulted to the plan's own name) under the hood instead of
+  hitting the old dedicated endpoint.
+- **Update semantics simplified**: rather than porting the old
+  diff-based "only consume/return the *change* in replaced item" logic
+  line-by-line, `PUT /work-orders/{id}` fully reverses every existing
+  `WorkOrderSupplyUsage` line's stock effect, then reapplies the new lines
+  from scratch. Net effect is identical and it's simpler to reason about
+  with a list of lines instead of one scalar.
+- **New validation** (did not exist for `ExtraordinaryMaintenance`):
+  `maintenance_plan_id` must belong to the same `asset_id` as the work
+  order — rejects a clearly-invalid cross-asset reference that the old
+  `_validate_refs` never checked.
+- **Data migration** (one-way, by design — see `DECISIONS.md`'s
+  "no pre-migration backup for now" stance): every existing
+  `ExtraordinaryMaintenance` row becomes a `work_type='corrective'` work
+  order (cost `0.00` — the field never existed before); every
+  `MaintenancePlan` with a `last_performed_at` already set gets one
+  retroactive `work_type='preventive'` work order (`description='Histórico
+  migrado'`), per `PLAN.md`'s own prescribed backfill. This can create two
+  history rows for what was really one event (a plan replaced by an
+  extraordinary maintenance has both its real corrective entry *and* a
+  synthetic preventive one) — acknowledged and accepted, not a bug.
+  Downgrade is structural only, no data is reconstructed.
+- **Still deferred** (same cutoff-rule reasoning as `plan_type`/
+  `interval_meter` before): `WorkOrder.meter_at_execution` (needs
+  `Asset.current_meter`, doesn't exist), `extends_life_months` (needs
+  `Asset.useful_life_months`, doesn't exist — today's `useful_life_years`
+  isn't it), and a receipt attachment (the existing `app/storage.py` is
+  PDF-manual-specific; generalizing it is its own small decision, not worth
+  bundling into an already-large slice).
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the
@@ -383,9 +441,7 @@ fresh DB, zero drift).
   Deferred: it's a breaking multi-major jump, and the risk only applies
   while `npm run dev` is actively running. Revisit if upgrading Vite
   becomes necessary for another reason.
-- **`Supply.quantity_in_stock`** is still manual-only bookkeeping — logging a
-  `MaintenancePlan`'s completion does not decrement the stock of any `Supply`
-  linked to it via `MaintenancePlanSupply` (see 2026-12-03 entry above).
-  (`MaintenancePlan.quantity_in_stock` *is* now auto-decremented.) Not yet
-  decided whether to extend the same auto-decrement to linked supplies, add a
-  low-stock alert instead, or leave it as-is.
+- **`Supply.quantity_in_stock` low-stock alerting** — consumption itself is
+  now automatic (`WorkOrderSupplyUsage`, see the 2026-12-03 `WorkOrder`
+  entry above), but there's no alert yet when stock on hand runs low or
+  negative. Not yet decided whether to add one.

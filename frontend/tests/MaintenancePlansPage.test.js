@@ -18,7 +18,6 @@ function sampleItem(overrides = {}) {
     name: "Filter cleaning",
     description: null,
     interval_months: 6,
-    quantity_in_stock: 2,
     estimated_cost: null,
     last_performed_at: null,
     ...overrides,
@@ -53,13 +52,13 @@ describe("MaintenancePlansPage", () => {
   it("lists items, resolving the asset name and falling back for missing fields", async () => {
     const wrapper = await mountWithData([
       sampleItem(),
-      sampleItem({ id: 2, sku: null, quantity_in_stock: null, last_performed_at: "2024-01-01" }),
+      sampleItem({ id: 2, sku: null, last_performed_at: "2024-01-01" }),
     ]);
 
     const rows = wrapper.findAll("tbody tr");
     expect(rows[0].text()).toContain("Washing Machine");
     expect(rows[0].text()).toContain("FLT-01");
-    expect(rows[1].text()).toContain("—"); // sku and stock both fall back
+    expect(rows[1].text()).toContain("—"); // sku falls back
     expect(rows[1].text()).toContain("2024-01-01");
     expect(rows[0].text()).toContain("never");
   });
@@ -81,7 +80,6 @@ describe("MaintenancePlansPage", () => {
       name: "Filter cleaning",
       description: null,
       interval_months: 6,
-      quantity_in_stock: null,
       estimated_cost: null,
     });
   });
@@ -94,7 +92,7 @@ describe("MaintenancePlansPage", () => {
     const inputs = formInputs(wrapper);
     await inputs[0].setValue("Filter cleaning");
     await inputs[2].setValue("6"); // interval_months
-    await inputs[4].setValue("89.90"); // estimated_cost
+    await inputs[3].setValue("89.90"); // estimated_cost
     await wrapper.find("form").trigger("submit.prevent");
     await flushPromises();
 
@@ -104,7 +102,6 @@ describe("MaintenancePlansPage", () => {
       name: "Filter cleaning",
       description: null,
       interval_months: 6,
-      quantity_in_stock: null,
       estimated_cost: 89.9,
     });
   });
@@ -130,8 +127,7 @@ describe("MaintenancePlansPage", () => {
     expect(inputs[0].element.value).toBe("Filter cleaning");
     expect(inputs[1].element.value).toBe("FLT-01");
     expect(inputs[2].element.value).toBe("6");
-    expect(inputs[3].element.value).toBe("2");
-    expect(inputs[4].element.value).toBe("89.90");
+    expect(inputs[3].element.value).toBe("89.90");
   });
 
   it("saving while editing calls PUT with the edited values", async () => {
@@ -139,7 +135,7 @@ describe("MaintenancePlansPage", () => {
     api.put.mockResolvedValue({});
 
     await wrapper.find("tbody button").trigger("click"); // Edit
-    await formInputs(wrapper)[3].setValue("5"); // quantity_in_stock
+    await formInputs(wrapper)[2].setValue("12"); // interval_months
     await wrapper.find("form").trigger("submit.prevent");
     await flushPromises();
 
@@ -148,8 +144,7 @@ describe("MaintenancePlansPage", () => {
       sku: "FLT-01",
       name: "Filter cleaning",
       description: null,
-      interval_months: 6,
-      quantity_in_stock: 5,
+      interval_months: 12,
       estimated_cost: null,
     });
   });

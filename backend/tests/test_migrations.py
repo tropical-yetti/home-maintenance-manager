@@ -35,7 +35,8 @@ def test_migration_chain_runs_cleanly_from_scratch():
             "maintenance_plans",
             "supplies",
             "maintenance_plan_supplies",
-            "extraordinary_maintenances",
+            "work_orders",
+            "work_order_supply_usages",
         } <= (tables)
     finally:
         Path(db_path).unlink(missing_ok=True)

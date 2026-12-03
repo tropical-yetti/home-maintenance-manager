@@ -188,46 +188,25 @@ def test_maintenance_plan_forecast_and_completion():
     assert entry["status"] == "unscheduled"
     assert entry["next_due_at"] is None
 
-    updated = client.post(
-        f"/api/maintenance-plans/{item['id']}/log-completion",
-        json={"performed_at": "2026-01-01"},
-    ).json()
+    work_order = client.post(
+        "/api/work-orders",
+        json={
+            "asset_id": asset["id"],
+            "maintenance_plan_id": item["id"],
+            "work_type": "preventive",
+            "performed_at": "2026-01-01",
+            "description": "Cleaning performed",
+        },
+    )
+    assert work_order.status_code == 201
+
+    updated = client.get(f"/api/maintenance-plans/{item['id']}").json()
     assert updated["last_performed_at"] == "2026-01-01"
 
     forecast = client.get("/api/forecast").json()
     entry = next(f for f in forecast if f["id"] == item["id"])
     assert entry["next_due_at"] == "2026-07-01"
     assert entry["status"] == "overdue"
-
-
-def test_maintenance_plan_stock_quantity():
-    asset = client.post("/api/assets", json={"name": "Water filter system"}).json()
-
-    item = client.post(
-        "/api/maintenance-plans",
-        json={
-            "asset_id": asset["id"],
-            "sku": "FILTER-01",
-            "name": "Filter replacement",
-            "description": None,
-            "interval_months": 12,
-            "quantity_in_stock": 3,
-        },
-    ).json()
-    assert item["quantity_in_stock"] == 3
-
-    updated = client.put(
-        f"/api/maintenance-plans/{item['id']}",
-        json={
-            "asset_id": asset["id"],
-            "sku": "FILTER-01",
-            "name": "Filter replacement",
-            "description": None,
-            "interval_months": 12,
-            "quantity_in_stock": 2,
-        },
-    ).json()
-    assert updated["quantity_in_stock"] == 2
 
 
 def test_maintenance_plan_estimated_cost_defaults_to_none_and_rounds_trips():
@@ -272,73 +251,6 @@ def test_maintenance_plan_estimated_cost_defaults_to_none_and_rounds_trips():
     assert updated["estimated_cost"] == "99.90"
 
 
-def test_log_completion_decrements_stock():
-    asset = client.post("/api/assets", json={"name": "Water filter system"}).json()
-    item = client.post(
-        "/api/maintenance-plans",
-        json={
-            "asset_id": asset["id"],
-            "sku": "FILTER-01",
-            "name": "Filter replacement",
-            "description": None,
-            "interval_months": 12,
-            "quantity_in_stock": 3,
-        },
-    ).json()
-
-    updated = client.post(
-        f"/api/maintenance-plans/{item['id']}/log-completion",
-        json={"performed_at": "2026-01-01"},
-    ).json()
-
-    assert updated["quantity_in_stock"] == 2
-
-
-def test_log_completion_does_not_touch_untracked_stock():
-    asset = client.post("/api/assets", json={"name": "Rug"}).json()
-    item = client.post(
-        "/api/maintenance-plans",
-        json={
-            "asset_id": asset["id"],
-            "sku": None,
-            "name": "Washing",
-            "description": None,
-            "interval_months": 6,
-        },
-    ).json()
-    assert item["quantity_in_stock"] is None
-
-    updated = client.post(
-        f"/api/maintenance-plans/{item['id']}/log-completion",
-        json={"performed_at": "2026-01-01"},
-    ).json()
-
-    assert updated["quantity_in_stock"] is None
-
-
-def test_log_completion_allows_stock_to_go_negative():
-    asset = client.post("/api/assets", json={"name": "Dryer"}).json()
-    item = client.post(
-        "/api/maintenance-plans",
-        json={
-            "asset_id": asset["id"],
-            "sku": "BELT-01",
-            "name": "Belt replacement",
-            "description": None,
-            "interval_months": 12,
-            "quantity_in_stock": 0,
-        },
-    ).json()
-
-    response = client.post(
-        f"/api/maintenance-plans/{item['id']}/log-completion",
-        json={"performed_at": "2026-01-01"},
-    )
-
-    assert response.status_code == 200
-    assert response.json()["quantity_in_stock"] == -1
-
-
 def test_forecast_due_soon_window_is_15_days():
     asset = client.post("/api/assets", json={"name": "Water heater"}).json()
 
@@ -355,8 +267,14 @@ def test_forecast_due_soon_window_is_15_days():
         ).json()
         performed_at = date.today() + timedelta(days=days_until_due) - relativedelta(months=1)
         client.post(
-            f"/api/maintenance-plans/{item['id']}/log-completion",
-            json={"performed_at": performed_at.isoformat()},
+            "/api/work-orders",
+            json={
+                "asset_id": asset["id"],
+                "maintenance_plan_id": item["id"],
+                "work_type": "preventive",
+                "performed_at": performed_at.isoformat(),
+                "description": name,
+            },
         )
         return item["id"]
 
@@ -369,297 +287,6 @@ def test_forecast_due_soon_window_is_15_days():
 
     assert within_window["status"] == "due_soon"
     assert outside_window["status"] == "ok"
-
-
-def test_extraordinary_maintenance_with_replaced_item():
-    asset = client.post("/api/assets", json={"name": "Robot vacuum"}).json()
-    item = client.post(
-        "/api/maintenance-plans",
-        json={
-            "asset_id": asset["id"],
-            "sku": "BRUSH-01",
-            "name": "Brush replacement",
-            "description": None,
-            "interval_months": 12,
-        },
-    ).json()
-
-    entry = client.post(
-        "/api/extraordinary-maintenances",
-        json={
-            "asset_id": asset["id"],
-            "performed_at": "2026-08-10",
-            "description": "Brush belt snapped",
-            "replaced_maintenance_item_id": item["id"],
-            "notes": None,
-        },
-    )
-    assert entry.status_code == 201
-    assert entry.json()["replaced_maintenance_item_id"] == item["id"]
-
-
-def test_extraordinary_maintenance_resets_replaced_item_cycle():
-    asset = client.post("/api/assets", json={"name": "Dishwasher"}).json()
-    item = client.post(
-        "/api/maintenance-plans",
-        json={
-            "asset_id": asset["id"],
-            "sku": "PUMP-01",
-            "name": "Drain pump replacement",
-            "description": None,
-            "interval_months": 12,
-        },
-    ).json()
-
-    client.post(
-        f"/api/maintenance-plans/{item['id']}/log-completion",
-        json={"performed_at": "2020-01-01"},
-    )
-    forecast = client.get("/api/forecast").json()
-    entry_before = next(f for f in forecast if f["id"] == item["id"])
-    assert entry_before["status"] == "overdue"
-
-    today = date.today().isoformat()
-    response = client.post(
-        "/api/extraordinary-maintenances",
-        json={
-            "asset_id": asset["id"],
-            "performed_at": today,
-            "description": "Pump failed early, replaced ahead of schedule",
-            "replaced_maintenance_item_id": item["id"],
-            "notes": None,
-        },
-    )
-    assert response.status_code == 201
-
-    forecast = client.get("/api/forecast").json()
-    entry_after = next(f for f in forecast if f["id"] == item["id"])
-    assert entry_after["last_performed_at"] == today
-    assert entry_after["status"] != "overdue"
-    assert entry_after["status"] != "due_soon"
-
-
-def test_extraordinary_maintenance_consumes_stock():
-    asset = client.post("/api/assets", json={"name": "Robot vacuum"}).json()
-    item = client.post(
-        "/api/maintenance-plans",
-        json={
-            "asset_id": asset["id"],
-            "sku": "BRUSH-01",
-            "name": "Brush replacement",
-            "description": None,
-            "interval_months": 12,
-            "quantity_in_stock": 2,
-        },
-    ).json()
-
-    client.post(
-        "/api/extraordinary-maintenances",
-        json={
-            "asset_id": asset["id"],
-            "performed_at": "2026-08-10",
-            "description": "Brush belt snapped",
-            "replaced_maintenance_item_id": item["id"],
-            "notes": None,
-        },
-    )
-
-    updated_item = client.get(f"/api/maintenance-plans/{item['id']}").json()
-    assert updated_item["quantity_in_stock"] == 1
-
-
-def test_extraordinary_maintenance_allows_stock_to_go_negative():
-    asset = client.post("/api/assets", json={"name": "Robot vacuum"}).json()
-    item = client.post(
-        "/api/maintenance-plans",
-        json={
-            "asset_id": asset["id"],
-            "sku": "BRUSH-01",
-            "name": "Brush replacement",
-            "description": None,
-            "interval_months": 12,
-            "quantity_in_stock": 0,
-        },
-    ).json()
-
-    response = client.post(
-        "/api/extraordinary-maintenances",
-        json={
-            "asset_id": asset["id"],
-            "performed_at": "2026-08-10",
-            "description": "Brush belt snapped, bought a replacement specifically for this",
-            "replaced_maintenance_item_id": item["id"],
-            "notes": None,
-        },
-    )
-
-    assert response.status_code == 201
-    updated_item = client.get(f"/api/maintenance-plans/{item['id']}").json()
-    assert updated_item["quantity_in_stock"] == -1
-
-
-def test_editing_extraordinary_maintenance_without_changing_replaced_item_does_not_double_consume():
-    asset = client.post("/api/assets", json={"name": "Robot vacuum"}).json()
-    item = client.post(
-        "/api/maintenance-plans",
-        json={
-            "asset_id": asset["id"],
-            "sku": "BRUSH-01",
-            "name": "Brush replacement",
-            "description": None,
-            "interval_months": 12,
-            "quantity_in_stock": 2,
-        },
-    ).json()
-
-    entry = client.post(
-        "/api/extraordinary-maintenances",
-        json={
-            "asset_id": asset["id"],
-            "performed_at": "2026-08-10",
-            "description": "Brush belt snapped",
-            "replaced_maintenance_item_id": item["id"],
-            "notes": None,
-        },
-    ).json()
-    assert client.get(f"/api/maintenance-plans/{item['id']}").json()["quantity_in_stock"] == 1
-
-    client.put(
-        f"/api/extraordinary-maintenances/{entry['id']}",
-        json={
-            "asset_id": asset["id"],
-            "performed_at": "2026-08-10",
-            "description": "Brush belt snapped (typo fixed)",
-            "replaced_maintenance_item_id": item["id"],
-            "notes": None,
-        },
-    )
-
-    assert client.get(f"/api/maintenance-plans/{item['id']}").json()["quantity_in_stock"] == 1
-
-
-def test_changing_replaced_item_on_update_returns_old_stock_and_consumes_new():
-    asset = client.post("/api/assets", json={"name": "Robot vacuum"}).json()
-    item_a = client.post(
-        "/api/maintenance-plans",
-        json={
-            "asset_id": asset["id"],
-            "sku": "BRUSH-01",
-            "name": "Brush replacement",
-            "description": None,
-            "interval_months": 12,
-            "quantity_in_stock": 2,
-        },
-    ).json()
-    item_b = client.post(
-        "/api/maintenance-plans",
-        json={
-            "asset_id": asset["id"],
-            "sku": "FILTER-01",
-            "name": "Filter replacement",
-            "description": None,
-            "interval_months": 6,
-            "quantity_in_stock": 2,
-        },
-    ).json()
-
-    entry = client.post(
-        "/api/extraordinary-maintenances",
-        json={
-            "asset_id": asset["id"],
-            "performed_at": "2026-08-10",
-            "description": "Brush belt snapped",
-            "replaced_maintenance_item_id": item_a["id"],
-            "notes": None,
-        },
-    ).json()
-    assert client.get(f"/api/maintenance-plans/{item_a['id']}").json()["quantity_in_stock"] == 1
-
-    client.put(
-        f"/api/extraordinary-maintenances/{entry['id']}",
-        json={
-            "asset_id": asset["id"],
-            "performed_at": "2026-08-10",
-            "description": "Actually it was the filter that failed",
-            "replaced_maintenance_item_id": item_b["id"],
-            "notes": None,
-        },
-    )
-
-    assert client.get(f"/api/maintenance-plans/{item_a['id']}").json()["quantity_in_stock"] == 2
-    assert client.get(f"/api/maintenance-plans/{item_b['id']}").json()["quantity_in_stock"] == 1
-
-
-def test_clearing_replaced_item_on_update_returns_stock():
-    asset = client.post("/api/assets", json={"name": "Robot vacuum"}).json()
-    item = client.post(
-        "/api/maintenance-plans",
-        json={
-            "asset_id": asset["id"],
-            "sku": "BRUSH-01",
-            "name": "Brush replacement",
-            "description": None,
-            "interval_months": 12,
-            "quantity_in_stock": 2,
-        },
-    ).json()
-
-    entry = client.post(
-        "/api/extraordinary-maintenances",
-        json={
-            "asset_id": asset["id"],
-            "performed_at": "2026-08-10",
-            "description": "Brush belt snapped",
-            "replaced_maintenance_item_id": item["id"],
-            "notes": None,
-        },
-    ).json()
-    assert client.get(f"/api/maintenance-plans/{item['id']}").json()["quantity_in_stock"] == 1
-
-    client.put(
-        f"/api/extraordinary-maintenances/{entry['id']}",
-        json={
-            "asset_id": asset["id"],
-            "performed_at": "2026-08-10",
-            "description": "Turned out unrelated to the brush",
-            "replaced_maintenance_item_id": None,
-            "notes": None,
-        },
-    )
-
-    assert client.get(f"/api/maintenance-plans/{item['id']}").json()["quantity_in_stock"] == 2
-
-
-def test_deleting_extraordinary_maintenance_returns_stock():
-    asset = client.post("/api/assets", json={"name": "Robot vacuum"}).json()
-    item = client.post(
-        "/api/maintenance-plans",
-        json={
-            "asset_id": asset["id"],
-            "sku": "BRUSH-01",
-            "name": "Brush replacement",
-            "description": None,
-            "interval_months": 12,
-            "quantity_in_stock": 2,
-        },
-    ).json()
-
-    entry = client.post(
-        "/api/extraordinary-maintenances",
-        json={
-            "asset_id": asset["id"],
-            "performed_at": "2026-08-10",
-            "description": "Brush belt snapped",
-            "replaced_maintenance_item_id": item["id"],
-            "notes": None,
-        },
-    ).json()
-    assert client.get(f"/api/maintenance-plans/{item['id']}").json()["quantity_in_stock"] == 1
-
-    response = client.delete(f"/api/extraordinary-maintenances/{entry['id']}")
-
-    assert response.status_code == 204
-    assert client.get(f"/api/maintenance-plans/{item['id']}").json()["quantity_in_stock"] == 2
 
 
 def test_sqlite_foreign_keys_pragma_is_enabled():
@@ -697,37 +324,6 @@ def test_deleting_maintenance_plan_cascades_to_plan_supply_link():
     assert client.get(f"/api/maintenance-plan-supplies/{link['id']}").status_code == 404
     # The supply itself is untouched — only the link row is gone.
     assert client.get(f"/api/supplies/{supply['id']}").status_code == 200
-
-
-def test_deleting_maintenance_plan_detaches_extraordinary_maintenance_reference():
-    asset = client.post("/api/assets", json={"name": "Dishwasher"}).json()
-    item = client.post(
-        "/api/maintenance-plans",
-        json={
-            "asset_id": asset["id"],
-            "sku": None,
-            "name": "Seal replacement",
-            "description": None,
-            "interval_months": 18,
-        },
-    ).json()
-    entry = client.post(
-        "/api/extraordinary-maintenances",
-        json={
-            "asset_id": asset["id"],
-            "performed_at": "2026-08-10",
-            "description": "Seal failed early",
-            "replaced_maintenance_item_id": item["id"],
-            "notes": None,
-        },
-    ).json()
-
-    response = client.delete(f"/api/maintenance-plans/{item['id']}")
-
-    assert response.status_code == 204
-    reloaded = client.get("/api/extraordinary-maintenances").json()
-    reloaded_entry = next(e for e in reloaded if e["id"] == entry["id"])
-    assert reloaded_entry["replaced_maintenance_item_id"] is None
 
 
 def test_deleting_asset_cascades_to_plan_supply_link():

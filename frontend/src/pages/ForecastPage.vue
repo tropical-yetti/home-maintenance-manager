@@ -47,11 +47,15 @@ function handleDateChange(itemId, event) {
   completionDates[itemId] = event.target.value;
 }
 
-async function handleLogCompletion(itemId) {
+async function handleLogCompletion(item) {
   error.value = null;
   try {
-    await api.post(`/maintenance-plans/${itemId}/log-completion`, {
-      performed_at: dateFor(itemId),
+    await api.post("/work-orders", {
+      asset_id: item.asset_id,
+      maintenance_plan_id: item.id,
+      work_type: "preventive",
+      performed_at: dateFor(item.id),
+      description: item.name,
     });
     loadForecast();
   } catch (err) {
@@ -159,7 +163,7 @@ const dueSoonCount = computed(() => forecast.value.filter((f) => f.status === "d
                     :value="dateFor(f.id)"
                     @input="handleDateChange(f.id, $event)"
                   />
-                  <button class="primary" @click="handleLogCompletion(f.id)">Log</button>
+                  <button class="primary" @click="handleLogCompletion(f)">Log</button>
                 </div>
               </td>
             </tr>

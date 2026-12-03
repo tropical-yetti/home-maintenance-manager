@@ -5,13 +5,13 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .routers import (
     assets,
-    extraordinary_maintenances,
     forecast,
     locations,
     maintenance_plan_supplies,
     maintenance_plans,
     service_providers,
     supplies,
+    work_orders,
 )
 
 # Schema is managed by Alembic migrations (see backend/alembic/), not created here.
@@ -52,7 +52,7 @@ app.include_router(maintenance_plans.router)
 app.include_router(maintenance_plan_supplies.router)
 app.include_router(supplies.router)
 app.include_router(forecast.router)
-app.include_router(extraordinary_maintenances.router)
+app.include_router(work_orders.router)
 app.include_router(locations.router)
 app.include_router(service_providers.router)
 

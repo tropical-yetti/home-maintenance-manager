@@ -52,7 +52,6 @@ class MaintenancePlanBase(BaseModel):
     name: str
     description: str | None = None
     interval_months: int
-    quantity_in_stock: int | None = None
     estimated_cost: Decimal | None = None
 
 
@@ -76,10 +75,6 @@ class MaintenancePlanForecast(MaintenancePlan):
     asset_name: str
     next_due_at: date | None
     status: str  # "overdue" | "due_soon" | "ok" | "unscheduled"
-
-
-class MaintenanceCompletion(BaseModel):
-    performed_at: date
 
 
 # ---------- Supply ----------
@@ -132,30 +127,50 @@ class MaintenancePlanSupply(MaintenancePlanSupplyBase):
     id: int
 
 
-# ---------- ExtraordinaryMaintenance ----------
+# ---------- WorkOrder ----------
 
 
-class ExtraordinaryMaintenanceBase(BaseModel):
+class WorkOrderSupplyUsageBase(BaseModel):
+    supply_id: int
+    quantity_used: int
+
+
+class WorkOrderSupplyUsageCreate(WorkOrderSupplyUsageBase):
+    pass
+
+
+class WorkOrderSupplyUsage(WorkOrderSupplyUsageBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    work_order_id: int
+
+
+class WorkOrderBase(BaseModel):
     asset_id: int
+    maintenance_plan_id: int | None = None
+    provider_id: int | None = None
+    work_type: str
     performed_at: date
     description: str
-    replaced_maintenance_item_id: int | None = None
+    cost: Decimal = Decimal("0.00")
     notes: str | None = None
 
 
-class ExtraordinaryMaintenanceCreate(ExtraordinaryMaintenanceBase):
-    pass
+class WorkOrderCreate(WorkOrderBase):
+    supply_usages: list[WorkOrderSupplyUsageCreate] = []
 
 
-class ExtraordinaryMaintenanceUpdate(ExtraordinaryMaintenanceBase):
-    pass
+class WorkOrderUpdate(WorkOrderBase):
+    supply_usages: list[WorkOrderSupplyUsageCreate] = []
 
 
-class ExtraordinaryMaintenance(ExtraordinaryMaintenanceBase):
+class WorkOrder(WorkOrderBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     created_at: datetime
+    supply_usages: list[WorkOrderSupplyUsage] = []
 
 
 # ---------- Location ----------
