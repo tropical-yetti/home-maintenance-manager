@@ -37,12 +37,15 @@ class Asset(Base):
     )
     service_manual_filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
     service_manual_original_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    # For future depreciation calculations (straight-line: purchase_value / useful_life_years,
+    # For future depreciation calculations (straight-line: purchase_value / useful_life_months,
     # adjusted for age since purchase_date). All optional since this is retrofitted onto
     # assets that may already be registered without this information on hand.
     purchase_value: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
     purchase_date: Mapped[date | None] = mapped_column(Date, nullable=True)
-    useful_life_years: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # In months, not years (PLAN.md §3.2) — WorkOrder.extends_life_months (an "upgrade"
+    # work order that extends the asset's life) can then just add to this directly,
+    # without a years/months unit mismatch.
+    useful_life_months: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # warranty_expiry_date: lets a repair decision check "is this still covered?" before
     # spending anything. replacement_value/residual_value feed PLAN.md's CAPEX monthly
     # reserve formula (§4.2.A) directly; replacement_value is nullable (falls back to
@@ -53,6 +56,13 @@ class Asset(Base):
     residual_value: Mapped[Decimal] = mapped_column(
         Numeric(10, 2), nullable=False, server_default="0.00"
     )
+    # Optional usage meter (PLAN.md §3.2) — vehicles/generators/etc. that are better
+    # tracked by odometer/hour-meter than by elapsed time. Both nullable: most assets
+    # have no meter at all. User-settable directly (e.g. the odometer reading when
+    # first registering a car), and also advanced automatically by
+    # WorkOrder.meter_at_execution — but only forward, see routers/work_orders.py.
+    current_meter: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    meter_unit: Mapped[str | None] = mapped_column(String(20), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     parent: Mapped["Asset | None"] = relationship(back_populates="children", remote_side=[id])
@@ -76,13 +86,17 @@ class MaintenancePlan(Base):
     sku: Mapped[str | None] = mapped_column(String(80), nullable=True)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
-    interval_months: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Nullable: a plan can be triggered by time, by meter, or both — see
+    # schemas.MaintenancePlanBase for the "at least one of the two" validation.
+    interval_months: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    interval_meter: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Derived/cache, updated from the most recent linked WorkOrder (any work_type —
     # a corrective repair or upgrade against this plan resets its cycle too, same as a
     # routine preventive completion). quantity_in_stock was removed here: suggested
     # supplies (and their quantities) now live on MaintenancePlanSupply, and actual
     # stock consumption is tracked per-Supply via WorkOrderSupplyUsage.
     last_performed_at: Mapped[date | None] = mapped_column(Date, nullable=True)
+    last_performed_meter: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Expected total cost (labor + parts) of one occurrence of this task, feeding
     # PLAN.md's OPEX_prev budget projection (§4.2.A). Nullable: when unset, the
     # eventual budget calculation falls back to the historical average cost of past
@@ -101,7 +115,7 @@ class MaintenancePlan(Base):
 
     @property
     def next_due_at(self) -> date | None:
-        if self.last_performed_at is None:
+        if self.last_performed_at is None or self.interval_months is None:
             return None
         return self.last_performed_at + relativedelta(months=self.interval_months)
 
@@ -179,8 +193,15 @@ class WorkOrder(Base):
     # see PLAN.md §2.2.
     work_type: Mapped[str] = mapped_column(String(40), nullable=False)
     performed_at: Mapped[date] = mapped_column(Date, nullable=False)
+    # Nullable — most work orders aren't against a metered asset. When set, updates
+    # MaintenancePlan.last_performed_meter (if maintenance_plan_id is set) and
+    # Asset.current_meter, but only forward (see routers/work_orders.py).
+    meter_at_execution: Mapped[int | None] = mapped_column(Integer, nullable=True)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     cost: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, server_default="0.00")
+    # Only meaningful (and only applied — see routers/work_orders.py) when
+    # work_type="upgrade": adds to Asset.useful_life_months.
+    extends_life_months: Mapped[int | None] = mapped_column(Integer, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 

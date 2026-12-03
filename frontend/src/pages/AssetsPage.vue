@@ -13,10 +13,12 @@ const emptyForm = {
   parent_id: "",
   purchase_value: "",
   purchase_date: "",
-  useful_life_years: "",
+  useful_life_months: "",
   warranty_expiry_date: "",
   replacement_value: "",
   residual_value: "0",
+  current_meter: "",
+  meter_unit: "",
 };
 
 const CATEGORIES = ["appliance", "building", "vehicle", "it_equipment", "other"];
@@ -94,10 +96,12 @@ async function handleSubmit() {
     parent_id: form.parent_id === "" ? null : Number(form.parent_id),
     purchase_value: form.purchase_value === "" ? null : form.purchase_value,
     purchase_date: form.purchase_date || null,
-    useful_life_years: form.useful_life_years === "" ? null : Number(form.useful_life_years),
+    useful_life_months: form.useful_life_months === "" ? null : Number(form.useful_life_months),
     warranty_expiry_date: form.warranty_expiry_date || null,
     replacement_value: form.replacement_value === "" ? null : form.replacement_value,
     residual_value: form.residual_value === "" ? 0 : Number(form.residual_value),
+    current_meter: form.current_meter === "" ? null : Number(form.current_meter),
+    meter_unit: form.meter_unit || null,
   };
   try {
     let assetId = editingId.value;
@@ -127,10 +131,12 @@ function handleEdit(asset) {
   form.parent_id = asset.parent_id != null ? String(asset.parent_id) : "";
   form.purchase_value = asset.purchase_value ?? "";
   form.purchase_date = asset.purchase_date || "";
-  form.useful_life_years = asset.useful_life_years ?? "";
+  form.useful_life_months = asset.useful_life_months ?? "";
   form.warranty_expiry_date = asset.warranty_expiry_date || "";
   form.replacement_value = asset.replacement_value ?? "";
   form.residual_value = asset.residual_value ?? "0";
+  form.current_meter = asset.current_meter ?? "";
+  form.meter_unit = asset.meter_unit || "";
   instructionManualFile.value = null;
   serviceManualFile.value = null;
   fileInputResetKey.value++;
@@ -174,8 +180,13 @@ function purchaseInfo(a) {
   const parts = [];
   if (a.purchase_value != null) parts.push(Number(a.purchase_value).toFixed(2));
   if (a.purchase_date) parts.push(a.purchase_date);
-  if (a.useful_life_years != null) parts.push(`${a.useful_life_years}y`);
+  if (a.useful_life_months != null) parts.push(`${a.useful_life_months}mo`);
   return parts.join(" • ") || "—";
+}
+
+function meterInfo(a) {
+  if (a.current_meter == null) return "—";
+  return `${a.current_meter}${a.meter_unit ? " " + a.meter_unit : ""}`;
 }
 
 // Residual value is omitted when it's the common default (0) to avoid cluttering every
@@ -268,8 +279,8 @@ function manualUrl(assetId, manualType, disposition = "inline") {
             <input v-model="form.purchase_date" type="date" />
           </div>
           <div class="field">
-            <label>Useful life, in years (optional)</label>
-            <input v-model="form.useful_life_years" type="number" step="1" min="0" />
+            <label>Useful life, in months (optional)</label>
+            <input v-model="form.useful_life_months" type="number" step="1" min="0" />
           </div>
         </div>
         <div class="form-grid" style="margin-bottom: 0.75rem">
@@ -284,6 +295,16 @@ function manualUrl(assetId, manualType, disposition = "inline") {
           <div class="field">
             <label>Residual value</label>
             <input v-model="form.residual_value" type="number" step="0.01" min="0" />
+          </div>
+        </div>
+        <div class="form-grid" style="margin-bottom: 0.75rem">
+          <div class="field">
+            <label>Current meter reading (optional)</label>
+            <input v-model="form.current_meter" type="number" step="1" min="0" />
+          </div>
+          <div class="field">
+            <label>Meter unit (optional)</label>
+            <input v-model="form.meter_unit" placeholder="e.g. km, hours" />
           </div>
         </div>
         <div class="form-grid" style="margin-bottom: 0.75rem">
@@ -345,6 +366,7 @@ function manualUrl(assetId, manualType, disposition = "inline") {
               <th>Category / Status</th>
               <th>Location</th>
               <th>Purchase</th>
+              <th>Meter</th>
               <th>Warranty / Replacement</th>
               <th>Manuals</th>
               <th></th>
@@ -357,6 +379,7 @@ function manualUrl(assetId, manualType, disposition = "inline") {
               <td class="muted">{{ a.category }} • {{ a.status }}</td>
               <td class="muted">{{ locationName(a) }}</td>
               <td class="muted">{{ purchaseInfo(a) }}</td>
+              <td class="muted">{{ meterInfo(a) }}</td>
               <td class="muted">{{ capexInfo(a) }}</td>
               <td>
                 <div class="row-actions">

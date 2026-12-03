@@ -27,8 +27,10 @@ function sampleWorkOrder(overrides = {}) {
     provider_id: 100,
     work_type: "corrective",
     performed_at: "2026-01-10",
+    meter_at_execution: null,
     description: "Belt snapped",
     cost: "45.00",
+    extends_life_months: null,
     notes: null,
     supply_usages: [],
     ...overrides,
@@ -120,11 +122,43 @@ describe("WorkOrdersPage", () => {
       provider_id: null,
       work_type: "corrective",
       performed_at: "2026-02-01",
+      meter_at_execution: null,
       description: "Belt snapped",
       cost: "0.00",
+      extends_life_months: null,
       notes: null,
       supply_usages: [],
     });
+  });
+
+  it("includes meter_at_execution when set", async () => {
+    const wrapper = await mountWithData([]);
+    api.post.mockResolvedValue({});
+
+    const [assetSelect] = selects(wrapper);
+    await assetSelect.setValue("1");
+    await wrapper.find('input[type="date"]').setValue("2026-02-01");
+    await wrapper.find("textarea").setValue("Belt snapped");
+    const numberInputs = wrapper.find("form").findAll('input[type="number"]');
+    await numberInputs[1].setValue("15500"); // meter_at_execution (after cost)
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+
+    expect(api.post).toHaveBeenCalledWith(
+      "/work-orders",
+      expect.objectContaining({ meter_at_execution: 15500 })
+    );
+  });
+
+  it("shows the extends-life-months field only for upgrade work orders", async () => {
+    const wrapper = await mountWithData([]);
+    const workTypeSelect = selects(wrapper)[2];
+
+    expect(wrapper.text()).not.toContain("Extends useful life");
+
+    await workTypeSelect.setValue("upgrade");
+
+    expect(wrapper.text()).toContain("Extends useful life");
   });
 
   it("adds a supply usage row and includes it in the create payload", async () => {

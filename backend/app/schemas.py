@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 
 # ---------- Asset ----------
@@ -18,10 +18,12 @@ class AssetBase(BaseModel):
     description: str | None = None
     purchase_value: Decimal | None = None
     purchase_date: date | None = None
-    useful_life_years: int | None = None
+    useful_life_months: int | None = None
     warranty_expiry_date: date | None = None
     replacement_value: Decimal | None = None
     residual_value: Decimal = Decimal("0.00")
+    current_meter: int | None = None
+    meter_unit: str | None = None
 
 
 class AssetCreate(AssetBase):
@@ -51,8 +53,15 @@ class MaintenancePlanBase(BaseModel):
     sku: str | None = None
     name: str
     description: str | None = None
-    interval_months: int
+    interval_months: int | None = None
+    interval_meter: int | None = None
     estimated_cost: Decimal | None = None
+
+    @model_validator(mode="after")
+    def _require_at_least_one_interval(self):
+        if self.interval_months is None and self.interval_meter is None:
+            raise ValueError("At least one of interval_months or interval_meter is required")
+        return self
 
 
 class MaintenancePlanCreate(MaintenancePlanBase):
@@ -68,6 +77,7 @@ class MaintenancePlan(MaintenancePlanBase):
 
     id: int
     last_performed_at: date | None
+    last_performed_meter: int | None
     created_at: datetime
 
 
@@ -152,8 +162,10 @@ class WorkOrderBase(BaseModel):
     provider_id: int | None = None
     work_type: str
     performed_at: date
+    meter_at_execution: int | None = None
     description: str
     cost: Decimal = Decimal("0.00")
+    extends_life_months: int | None = None
     notes: str | None = None
 
 
