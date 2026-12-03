@@ -25,10 +25,24 @@ body {
   overflow-x: hidden;
 }
 
+/* Three breakpoints per PLAN.md §5.1: desktop (>1024px, the default below) keeps the
+   existing full top bar ("barra superior completa" is explicitly an allowed desktop
+   option, so no desktop-specific override is needed); tablet (768-1024px) switches to
+   a compact top bar plus a retractable drawer; mobile (<768px) switches to a fixed
+   bottom nav bar instead of any top bar. Only the drawer's open/closed state is
+   tracked in JS (App.vue) — which of the three nav containers is visible is decided
+   purely by these media queries, not by detecting the viewport in script. */
+
 .app-shell {
   max-width: 1080px;
   margin: 0 auto;
   padding: 1.5rem;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
 }
 
 .app-header h1 {
@@ -36,31 +50,114 @@ body {
   margin: 0 0 0.75rem;
 }
 
-.app-header nav {
+.drawer-toggle {
+  display: none;
+}
+
+.top-nav {
   display: flex;
   gap: 0.5rem;
   flex-wrap: wrap;
   margin-bottom: 1.5rem;
 }
 
-@media (max-width: 640px) {
+.drawer {
+  display: none;
+}
+
+.drawer-overlay {
+  display: none;
+}
+
+.bottom-nav {
+  display: none;
+}
+
+@media (min-width: 768px) and (max-width: 1024px) {
+  .app-header {
+    margin-bottom: 1rem;
+  }
+
+  .app-header h1 {
+    margin-bottom: 0;
+    font-size: 1.25rem;
+  }
+
+  .drawer-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    font-size: 1.1rem;
+  }
+
+  .top-nav {
+    display: none;
+  }
+
+  .drawer-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.3);
+    z-index: 20;
+  }
+
+  .drawer {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 240px;
+    background: #fff;
+    border-right: 1px solid var(--border);
+    padding: 1rem;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+    z-index: 21;
+  }
+
+  .drawer.open {
+    transform: translateX(0);
+  }
+}
+
+@media (max-width: 767px) {
   .app-shell {
     padding: 1rem;
+    /* Leaves room so page content never sits under the fixed bottom nav. */
+    padding-bottom: calc(1rem + 56px + env(safe-area-inset-bottom, 0px));
   }
 
   .app-header h1 {
     font-size: 1.2rem;
+    margin-bottom: 0;
   }
 
-  .app-header nav {
-    flex-wrap: nowrap;
+  .top-nav {
+    display: none;
+  }
+
+  .bottom-nav {
+    display: flex;
+    gap: 0.25rem;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
-    padding-bottom: 0.35rem;
-    margin-bottom: 1rem;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 0.4rem 0.5rem calc(0.4rem + env(safe-area-inset-bottom, 0px));
+    background: #fff;
+    border-top: 1px solid var(--border);
+    z-index: 21;
   }
 
-  .nav-link {
+  .bottom-nav .nav-link {
     flex: 0 0 auto;
     white-space: nowrap;
   }
@@ -71,6 +168,17 @@ body {
 
   .row-actions {
     flex-wrap: wrap;
+  }
+}
+
+/* PLAN.md §5.2: minimum 44x44px touch target on touch devices, regardless of
+   breakpoint — a mouse-driven desktop isn't held to the same rule. */
+@media (pointer: coarse) {
+  .nav-link,
+  button,
+  .drawer-toggle {
+    min-height: 44px;
+    min-width: 44px;
   }
 }
 

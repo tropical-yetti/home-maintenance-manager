@@ -64,6 +64,13 @@ loaded from — no config needed for `localhost` or a LAN IP. Set
 `VITE_API_BASE_URL` only if the backend is reachable at a different
 host/port than that (e.g. behind a reverse proxy or tunnel).
 
+The navigation shell adapts to three breakpoints (`PLAN.md` §5.1): a fixed
+bottom nav bar on mobile (<768px), a toggleable drawer on tablet
+(768–1024px), and the full top bar on desktop (>1024px). Each page's own
+content (tables, forms) is not yet breakpoint-specific — that's deferred to
+later, page-by-page slices (dynamic Asset form, WorkOrder as a bottom
+sheet, the Asset "Almanaque").
+
 ### Running with Docker
 
 Requires Docker (or another Compose-compatible engine) and the Compose

@@ -83,4 +83,44 @@ describe("App", () => {
 
     expect(wrapper.find(".nav-badge").text()).toBe("2");
   });
+
+  it("renders separate top, drawer, and bottom nav containers, each with every link", async () => {
+    const router = testRouter();
+    const wrapper = mount(App, { global: { plugins: [router] } });
+    await router.isReady();
+
+    expect(wrapper.find(".top-nav").findAll(".nav-link")).toHaveLength(7);
+    expect(wrapper.find(".drawer").findAll(".nav-link")).toHaveLength(7);
+    expect(wrapper.find(".bottom-nav").findAll(".nav-link")).toHaveLength(7);
+  });
+
+  it("the drawer starts closed, opens on toggle, and closes on overlay click", async () => {
+    const router = testRouter();
+    const wrapper = mount(App, { global: { plugins: [router] } });
+    await router.isReady();
+
+    expect(wrapper.find(".drawer").classes()).not.toContain("open");
+    expect(wrapper.find(".drawer-overlay").exists()).toBe(false);
+
+    await wrapper.find(".drawer-toggle").trigger("click");
+    expect(wrapper.find(".drawer").classes()).toContain("open");
+    expect(wrapper.find(".drawer-overlay").exists()).toBe(true);
+
+    await wrapper.find(".drawer-overlay").trigger("click");
+    expect(wrapper.find(".drawer").classes()).not.toContain("open");
+    expect(wrapper.find(".drawer-overlay").exists()).toBe(false);
+  });
+
+  it("closes the drawer after navigating via one of its links", async () => {
+    const router = testRouter();
+    const wrapper = mount(App, { global: { plugins: [router] } });
+    await router.isReady();
+
+    await wrapper.find(".drawer-toggle").trigger("click");
+    expect(wrapper.find(".drawer").classes()).toContain("open");
+
+    await wrapper.find(".drawer").findAll(".nav-link")[1].trigger("click");
+
+    expect(wrapper.find(".drawer").classes()).not.toContain("open");
+  });
 });
