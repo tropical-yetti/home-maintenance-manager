@@ -26,6 +26,11 @@ const form = reactive({ ...emptyForm });
 const supplyUsages = reactive([]);
 const editingId = ref(null);
 const error = ref(null);
+// Controls the bottom-sheet/modal overlay (PLAN.md §5.1) — the form is only ever
+// rendered while this is true; CSS alone decides whether it's positioned as a
+// bottom sheet (mobile) or a centered modal (tablet/desktop), same breakpoint as
+// the nav shell.
+const showForm = ref(false);
 const receiptFile = ref(null);
 // Bumped on reset/edit so the file <input> remounts and visually clears — browsers
 // don't let JS set a file input's displayed value, only recreating the element does.
@@ -75,6 +80,16 @@ function resetForm() {
   fileInputResetKey.value++;
 }
 
+function openNewForm() {
+  resetForm();
+  showForm.value = true;
+}
+
+function closeForm() {
+  resetForm();
+  showForm.value = false;
+}
+
 async function uploadSelectedReceipt(workOrderId) {
   if (receiptFile.value) {
     await api.upload(`/work-orders/${workOrderId}/receipt`, receiptFile.value);
@@ -110,6 +125,16 @@ function removeSupplyUsageRow(index) {
   supplyUsages.splice(index, 1);
 }
 
+function decrementUsageQuantity(index) {
+  const current = Number(supplyUsages[index].quantity_used) || 1;
+  supplyUsages[index].quantity_used = String(Math.max(1, current - 1));
+}
+
+function incrementUsageQuantity(index) {
+  const current = Number(supplyUsages[index].quantity_used) || 1;
+  supplyUsages[index].quantity_used = String(current + 1);
+}
+
 async function handleSubmit() {
   error.value = null;
   const payload = {
@@ -139,7 +164,7 @@ async function handleSubmit() {
       workOrderId = created.id;
     }
     await uploadSelectedReceipt(workOrderId);
-    resetForm();
+    closeForm();
     load();
   } catch (err) {
     error.value = err.message;
@@ -147,6 +172,7 @@ async function handleSubmit() {
 }
 
 function handleEdit(workOrder) {
+  showForm.value = true;
   editingId.value = workOrder.id;
   form.asset_id = String(workOrder.asset_id);
   form.maintenance_plan_id = workOrder.maintenance_plan_id
@@ -202,7 +228,61 @@ function providerName(id) {
     <div v-if="error" class="error-banner">{{ error }}</div>
 
     <div class="card">
-      <h2>{{ editingId ? "Edit work order" : "New work order" }}</h2>
+      <div class="list-header">
+        <h2>Work orders</h2>
+        <button type="button" class="primary" @click="openNewForm">+ New work order</button>
+      </div>
+      <p v-if="workOrders.length === 0" class="muted">No work orders yet.</p>
+      <div v-else class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Asset</th>
+              <th>Type</th>
+              <th>Plan</th>
+              <th>Provider</th>
+              <th>Description</th>
+              <th>Cost</th>
+              <th>Meter</th>
+              <th>Receipt</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="wo in workOrders" :key="wo.id">
+              <td>{{ wo.performed_at }}</td>
+              <td>{{ assetName(wo.asset_id) }}</td>
+              <td class="muted">{{ wo.work_type }}</td>
+              <td class="muted">{{ planName(wo.maintenance_plan_id) }}</td>
+              <td class="muted">{{ providerName(wo.provider_id) }}</td>
+              <td>{{ wo.description }}</td>
+              <td class="muted">{{ Number(wo.cost).toFixed(2) }}</td>
+              <td class="muted">{{ wo.meter_at_execution ?? "—" }}</td>
+              <td>
+                <a v-if="wo.receipt_original_name" :href="receiptUrl(wo.id)" target="_blank">
+                  {{ wo.receipt_original_name }}
+                </a>
+                <span v-else class="muted">—</span>
+              </td>
+              <td class="row-actions">
+                <button @click="handleEdit(wo)">Edit</button>
+                <button class="danger" @click="handleDelete(wo.id)">Delete</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div v-if="showForm" class="wo-sheet-overlay" @click="closeForm">
+      <div class="wo-sheet card" @click.stop>
+        <div class="wo-sheet-header">
+          <h2>{{ editingId ? "Edit work order" : "New work order" }}</h2>
+          <button type="button" class="wo-sheet-close" aria-label="Close" @click="closeForm">
+            ✕
+          </button>
+        </div>
       <form @submit.prevent="handleSubmit">
         <div class="form-grid">
           <div class="field">
@@ -292,7 +372,11 @@ function providerName(id) {
               </select>
             </div>
             <div class="field">
-              <input type="number" min="1" v-model="usage.quantity_used" />
+              <div class="stepper">
+                <button type="button" @click="decrementUsageQuantity(index)">-</button>
+                <input type="number" min="1" v-model="usage.quantity_used" />
+                <button type="button" @click="incrementUsageQuantity(index)">+</button>
+              </div>
             </div>
             <div class="field">
               <button type="button" @click="removeSupplyUsageRow(index)">Remove</button>
@@ -305,53 +389,9 @@ function providerName(id) {
           <button type="submit" class="primary">
             {{ editingId ? "Save changes" : "Add work order" }}
           </button>
-          <button v-if="editingId" type="button" @click="resetForm">Cancel</button>
+          <button type="button" @click="closeForm">Cancel</button>
         </div>
       </form>
-    </div>
-
-    <div class="card">
-      <h2>Work orders</h2>
-      <p v-if="workOrders.length === 0" class="muted">No work orders yet.</p>
-      <div v-else class="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Asset</th>
-              <th>Type</th>
-              <th>Plan</th>
-              <th>Provider</th>
-              <th>Description</th>
-              <th>Cost</th>
-              <th>Meter</th>
-              <th>Receipt</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="wo in workOrders" :key="wo.id">
-              <td>{{ wo.performed_at }}</td>
-              <td>{{ assetName(wo.asset_id) }}</td>
-              <td class="muted">{{ wo.work_type }}</td>
-              <td class="muted">{{ planName(wo.maintenance_plan_id) }}</td>
-              <td class="muted">{{ providerName(wo.provider_id) }}</td>
-              <td>{{ wo.description }}</td>
-              <td class="muted">{{ Number(wo.cost).toFixed(2) }}</td>
-              <td class="muted">{{ wo.meter_at_execution ?? "—" }}</td>
-              <td>
-                <a v-if="wo.receipt_original_name" :href="receiptUrl(wo.id)" target="_blank">
-                  {{ wo.receipt_original_name }}
-                </a>
-                <span v-else class="muted">—</span>
-              </td>
-              <td class="row-actions">
-                <button @click="handleEdit(wo)">Edit</button>
-                <button class="danger" @click="handleDelete(wo.id)">Delete</button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
       </div>
     </div>
   </div>

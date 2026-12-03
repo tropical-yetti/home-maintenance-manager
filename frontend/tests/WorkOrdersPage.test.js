@@ -60,6 +60,12 @@ function setFileInput(input, file) {
   return input.trigger("change");
 }
 
+// The form only renders once the bottom-sheet/modal overlay (PLAN.md §5.1) is open —
+// either via the "+ New work order" button or by editing an existing row.
+async function openNewWorkOrderForm(wrapper) {
+  await wrapper.find(".list-header button").trigger("click");
+}
+
 describe("WorkOrdersPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -70,6 +76,67 @@ describe("WorkOrdersPage", () => {
     const wrapper = await mountWithData([]);
 
     expect(wrapper.text()).toContain("No work orders yet.");
+  });
+
+  it("the form is hidden until opened, and closes via the close button, Cancel, or the backdrop", async () => {
+    const wrapper = await mountWithData([]);
+
+    expect(wrapper.find("form").exists()).toBe(false);
+
+    await openNewWorkOrderForm(wrapper);
+    expect(wrapper.find("form").exists()).toBe(true);
+
+    await wrapper.find(".wo-sheet-close").trigger("click");
+    expect(wrapper.find("form").exists()).toBe(false);
+
+    await openNewWorkOrderForm(wrapper);
+    await wrapper.find(".wo-sheet-overlay").trigger("click");
+    expect(wrapper.find("form").exists()).toBe(false);
+
+    await openNewWorkOrderForm(wrapper);
+    await wrapper
+      .findAll("form button")
+      .find((b) => b.text() === "Cancel")
+      .trigger("click");
+    expect(wrapper.find("form").exists()).toBe(false);
+  });
+
+  it("clicking inside the sheet does not close it", async () => {
+    const wrapper = await mountWithData([]);
+    await openNewWorkOrderForm(wrapper);
+
+    await wrapper.find(".wo-sheet").trigger("click");
+
+    expect(wrapper.find("form").exists()).toBe(true);
+  });
+
+  it("the supply quantity stepper increments and decrements, never below 1", async () => {
+    const wrapper = await mountWithData([]);
+    api.post.mockResolvedValue({});
+    await openNewWorkOrderForm(wrapper);
+
+    const [assetSelect] = selects(wrapper);
+    await assetSelect.setValue("1");
+    await wrapper.find('input[type="date"]').setValue("2026-02-01");
+    await wrapper.find("textarea").setValue("Belt snapped");
+    await wrapper
+      .findAll("form button[type='button']")
+      .find((b) => b.text() === "Add supply")
+      .trigger("click");
+
+    const quantityInput = wrapper.find(".stepper input");
+    expect(quantityInput.element.value).toBe("1");
+
+    const [decrement, increment] = wrapper.find(".stepper").findAll("button");
+    await decrement.trigger("click"); // already at the floor of 1
+    expect(quantityInput.element.value).toBe("1");
+
+    await increment.trigger("click");
+    await increment.trigger("click");
+    expect(quantityInput.element.value).toBe("3");
+
+    await decrement.trigger("click");
+    expect(quantityInput.element.value).toBe("2");
   });
 
   it("lists work orders, resolving asset/plan/provider names", async () => {
@@ -87,6 +154,7 @@ describe("WorkOrdersPage", () => {
 
   it("disables the plan select until an asset is chosen, and filters its options", async () => {
     const wrapper = await mountWithData([]);
+    await openNewWorkOrderForm(wrapper);
     const [assetSelect, planSelect] = selects(wrapper);
 
     expect(planSelect.element.disabled).toBe(true);
@@ -100,6 +168,7 @@ describe("WorkOrdersPage", () => {
 
   it("resets the plan when the asset changes", async () => {
     const wrapper = await mountWithData([]);
+    await openNewWorkOrderForm(wrapper);
     const [assetSelect, planSelect] = selects(wrapper);
 
     await assetSelect.setValue("1");
@@ -114,6 +183,7 @@ describe("WorkOrdersPage", () => {
   it("creates a work order defaulting cost to 0.00 when left blank", async () => {
     const wrapper = await mountWithData([]);
     api.post.mockResolvedValue({});
+    await openNewWorkOrderForm(wrapper);
 
     const [assetSelect] = selects(wrapper);
     await assetSelect.setValue("1");
@@ -140,6 +210,7 @@ describe("WorkOrdersPage", () => {
   it("includes meter_at_execution when set", async () => {
     const wrapper = await mountWithData([]);
     api.post.mockResolvedValue({});
+    await openNewWorkOrderForm(wrapper);
 
     const [assetSelect] = selects(wrapper);
     await assetSelect.setValue("1");
@@ -158,6 +229,7 @@ describe("WorkOrdersPage", () => {
 
   it("shows the extends-life-months field only for upgrade work orders", async () => {
     const wrapper = await mountWithData([]);
+    await openNewWorkOrderForm(wrapper);
     const workTypeSelect = selects(wrapper)[2];
 
     expect(wrapper.text()).not.toContain("Extends useful life");
@@ -170,12 +242,16 @@ describe("WorkOrdersPage", () => {
   it("adds a supply usage row and includes it in the create payload", async () => {
     const wrapper = await mountWithData([]);
     api.post.mockResolvedValue({});
+    await openNewWorkOrderForm(wrapper);
 
     const [assetSelect] = selects(wrapper);
     await assetSelect.setValue("1");
     await wrapper.find('input[type="date"]').setValue("2026-02-01");
     await wrapper.find("textarea").setValue("Belt snapped");
-    await wrapper.find("button[type='button']").trigger("click"); // Add supply
+    await wrapper
+      .findAll("form button[type='button']")
+      .find((b) => b.text() === "Add supply")
+      .trigger("click");
 
     const usageSelect = selects(wrapper).at(-1);
     await usageSelect.setValue("1000");
@@ -209,6 +285,7 @@ describe("WorkOrdersPage", () => {
     const wrapper = await mountWithData([]);
     api.post.mockResolvedValue({ id: 9 });
     api.upload.mockResolvedValue({});
+    await openNewWorkOrderForm(wrapper);
 
     const [assetSelect] = selects(wrapper);
     await assetSelect.setValue("1");
@@ -233,7 +310,7 @@ describe("WorkOrdersPage", () => {
 
     expect(wrapper.text()).toContain("receipt.pdf");
 
-    await wrapper.find("button.danger").trigger("click"); // Remove receipt
+    await wrapper.find(".wo-sheet button.danger").trigger("click"); // Remove receipt
     await flushPromises();
 
     expect(api.del).toHaveBeenCalledWith("/work-orders/1/receipt");
@@ -253,6 +330,7 @@ describe("WorkOrdersPage", () => {
   it("shows an error banner when the create request fails", async () => {
     const wrapper = await mountWithData([]);
     api.post.mockRejectedValue(new Error("Invalid date"));
+    await openNewWorkOrderForm(wrapper);
 
     const [assetSelect] = selects(wrapper);
     await assetSelect.setValue("1");

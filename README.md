@@ -68,8 +68,13 @@ The navigation shell adapts to three breakpoints (`PLAN.md` §5.1): a fixed
 bottom nav bar on mobile (<768px), a toggleable drawer on tablet
 (768–1024px), and the full top bar on desktop (>1024px). Each page's own
 content (tables, forms) is not yet breakpoint-specific — that's deferred to
-later, page-by-page slices (dynamic Asset form, WorkOrder as a bottom
-sheet).
+a later slice (dynamic Asset form by category).
+
+The WorkOrder form (`/work-orders`) opens as an overlay rather than being
+permanently inline on the page: a bottom sheet on mobile, a centered modal
+on tablet/desktop (`PLAN.md` §5.1), triggered by "+ New work order" or by
+editing an existing row. Supply quantities use a `-`/`+` stepper instead of
+a bare number input.
 
 Each asset has an "Almanac" page (`/assets/:id/almanac`, linked from the
 Assets table) showing its unified work order timeline (cards on mobile,
