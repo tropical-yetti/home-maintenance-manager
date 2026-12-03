@@ -728,6 +728,52 @@ still open in the backlog.
   as every prior frontend-only slice) — relied on the updated/new test
   coverage plus a manual read of the breakpoint CSS.
 
+## 2026-12-03 — Dynamic Asset form: additive, not exclusive, per category (PLAN.md §5.1)
+
+Fourth and final Fase 2 slice — the last item from the original Fase 2
+task list is now done.
+
+- **PLAN.md's wording read as additive, by explicit user choice.** The
+  literal text ("Marca/Modelo e Garantia para appliance/it_equipment;
+  Odômetro para vehicle; Localização e Sub-ativos para building") could be
+  read as exclusive per-category field sets. That reading conflicts with
+  real usage already baked into this app: a `vehicle` asset obviously has
+  a brand/model too (the Almanac slice's own tests already use "Toyota" /
+  "Corolla" on a vehicle-category asset), and `location_id` is broadly
+  useful for any asset regardless of category (e.g. an `appliance` living
+  in "Laundry room"). Hiding fields that already hold — or could usefully
+  hold — real data would be a user-facing regression, not a simplification.
+  Flagged this tension explicitly and asked; the user chose the additive
+  reading: brand/model, warranty, location, parent asset, and the
+  financial fields stay available for *every* category, exactly as before.
+- **The one field that's genuinely category-specific without being useful
+  elsewhere: the meter/odometer pair** (`current_meter`/`meter_unit`).
+  These are now hidden by default outside `category === "vehicle"`, with
+  the label itself switching to "Odometer reading/unit" for vehicles (vs.
+  the generic "Current meter reading/Meter unit" elsewhere) — the one
+  piece of PLAN.md's wording that doesn't conflict with existing usage,
+  since a meter reading on, say, a `building` asset is a real edge case,
+  not the common case.
+- **Never hides data that's already there**: `showMeterFields` is true
+  whenever `category === "vehicle"` *or* either meter field is already
+  non-empty — so editing an older asset from a non-vehicle category that
+  already has a meter value set shows the fields immediately, same
+  principle as the "additive" choice above applied to the one field that
+  does get hidden.
+- **"+ Track a meter reading" toggle** for the hidden-by-default case
+  (non-vehicle, no existing value) — covers the legitimate edge case (e.g.
+  a generator categorized as `other` with an hour meter) without making
+  the field permanently invisible outside `vehicle`. Resets to hidden on
+  form reset/entering edit mode on a different asset, same as the other
+  per-asset form state.
+- **No changes to `WorkOrdersPage` or the Almanac's meter display** — this
+  slice only touches the Asset create/edit form itself (`AssetsPage.vue`).
+- No live-UI browser verification this slice (same disclosed limitation
+  as every prior frontend-only slice) — relied on the updated/new test
+  coverage (default-hidden, shown for vehicle, toggle reveal, and the
+  "never hide existing data" edit-mode case) plus a manual read of the
+  component.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the

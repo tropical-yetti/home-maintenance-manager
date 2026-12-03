@@ -66,11 +66,27 @@ const parentCandidates = computed(() =>
   assets.value.filter((a) => a.id !== editingId.value)
 );
 
+// Dynamic Asset form (PLAN.md §5.1): the meter/odometer fields are the one addition
+// that's genuinely category-specific without being broadly useful elsewhere, so they're
+// hidden by default outside "vehicle" — but never hidden once a value is already set
+// (so editing an older asset from another category never hides its own data), and
+// revealable on demand via meterFieldsManuallyShown (e.g. a generator categorized as
+// "other" that still has an hour meter).
+const meterFieldsManuallyShown = ref(false);
+const showMeterFields = computed(
+  () =>
+    form.category === "vehicle" ||
+    form.current_meter !== "" ||
+    form.meter_unit !== "" ||
+    meterFieldsManuallyShown.value
+);
+
 function resetForm() {
   Object.assign(form, emptyForm);
   editingId.value = null;
   instructionManualFile.value = null;
   serviceManualFile.value = null;
+  meterFieldsManuallyShown.value = false;
   fileInputResetKey.value++;
 }
 
@@ -139,6 +155,7 @@ function handleEdit(asset) {
   form.meter_unit = asset.meter_unit || "";
   instructionManualFile.value = null;
   serviceManualFile.value = null;
+  meterFieldsManuallyShown.value = false;
   fileInputResetKey.value++;
 }
 
@@ -297,16 +314,28 @@ function manualUrl(assetId, manualType, disposition = "inline") {
             <input v-model="form.residual_value" type="number" step="0.01" min="0" />
           </div>
         </div>
-        <div class="form-grid" style="margin-bottom: 0.75rem">
+        <div v-if="showMeterFields" class="form-grid" style="margin-bottom: 0.75rem">
           <div class="field">
-            <label>Current meter reading (optional)</label>
+            <label>{{
+              form.category === "vehicle" ? "Odometer reading (optional)" : "Current meter reading (optional)"
+            }}</label>
             <input v-model="form.current_meter" type="number" step="1" min="0" />
           </div>
           <div class="field">
-            <label>Meter unit (optional)</label>
+            <label>{{
+              form.category === "vehicle" ? "Odometer unit (optional, e.g. km, mi)" : "Meter unit (optional)"
+            }}</label>
             <input v-model="form.meter_unit" placeholder="e.g. km, hours" />
           </div>
         </div>
+        <button
+          v-else
+          type="button"
+          style="margin-bottom: 0.75rem"
+          @click="meterFieldsManuallyShown = true"
+        >
+          + Track a meter reading
+        </button>
         <div class="form-grid" style="margin-bottom: 0.75rem">
           <div class="field">
             <label>Instruction manual (optional, PDF)</label>
