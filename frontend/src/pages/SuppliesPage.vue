@@ -12,7 +12,7 @@ const emptyForm = {
 };
 
 const supplies = ref([]);
-const maintenanceItems = ref([]);
+const maintenancePlans = ref([]);
 const form = reactive({ ...emptyForm });
 const editingId = ref(null);
 const error = ref(null);
@@ -27,9 +27,9 @@ function load() {
       error.value = e.message;
     });
   api
-    .get("/maintenance-items")
+    .get("/maintenance-plans")
     .then((data) => {
-      maintenanceItems.value = data;
+      maintenancePlans.value = data;
     })
     .catch((e) => {
       error.value = e.message;
@@ -87,9 +87,9 @@ async function handleDelete(id) {
   }
 }
 
-function maintenanceItemLabel(id) {
-  const item = maintenanceItems.value.find((m) => m.id === id);
-  return item ? item.name : "—";
+function maintenancePlanLabel(id) {
+  const plan = maintenancePlans.value.find((m) => m.id === id);
+  return plan ? plan.name : "—";
 }
 </script>
 
@@ -118,11 +118,11 @@ function maintenanceItemLabel(id) {
             <input type="number" min="0" v-model="form.quantity_in_stock" />
           </div>
           <div class="field">
-            <label>Used for maintenance item (optional)</label>
+            <label>Used for maintenance plan (optional)</label>
             <select v-model="form.maintenance_item_id">
               <option value="">None</option>
-              <option v-for="item in maintenanceItems" :key="item.id" :value="item.id">
-                {{ item.name }}
+              <option v-for="plan in maintenancePlans" :key="plan.id" :value="plan.id">
+                {{ plan.name }}
               </option>
             </select>
           </div>
@@ -159,7 +159,7 @@ function maintenanceItemLabel(id) {
               <td>{{ s.name }}</td>
               <td class="muted">{{ s.sku || "—" }}</td>
               <td class="muted">{{ s.quantity_in_stock ?? "—" }} {{ s.unit || "" }}</td>
-              <td class="muted">{{ maintenanceItemLabel(s.maintenance_item_id) }}</td>
+              <td class="muted">{{ maintenancePlanLabel(s.maintenance_item_id) }}</td>
               <td class="row-actions">
                 <button @click="handleEdit(s)">Edit</button>
                 <button class="danger" @click="handleDelete(s.id)">Delete</button>

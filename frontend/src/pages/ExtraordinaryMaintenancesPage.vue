@@ -12,7 +12,7 @@ const emptyForm = {
 
 const entries = ref([]);
 const assets = ref([]);
-const maintenanceItems = ref([]);
+const maintenancePlans = ref([]);
 const form = reactive({ ...emptyForm });
 const editingId = ref(null);
 const error = ref(null);
@@ -35,9 +35,9 @@ function load() {
       error.value = e.message;
     });
   api
-    .get("/maintenance-items")
+    .get("/maintenance-plans")
     .then((data) => {
-      maintenanceItems.value = data;
+      maintenancePlans.value = data;
     })
     .catch((e) => {
       error.value = e.message;
@@ -46,9 +46,9 @@ function load() {
 
 onMounted(load);
 
-const itemsForAsset = computed(() =>
-  maintenanceItems.value.filter(
-    (item) => String(item.asset_id) === String(form.asset_id)
+const plansForAsset = computed(() =>
+  maintenancePlans.value.filter(
+    (plan) => String(plan.asset_id) === String(form.asset_id)
   )
 );
 
@@ -121,9 +121,9 @@ function assetName(id) {
   return assets.value.find((a) => a.id === id)?.name || "—";
 }
 
-function maintenanceItemName(id) {
+function maintenancePlanName(id) {
   if (!id) return "—";
-  return maintenanceItems.value.find((m) => m.id === id)?.name || "—";
+  return maintenancePlans.value.find((m) => m.id === id)?.name || "—";
 }
 </script>
 
@@ -147,11 +147,11 @@ function maintenanceItemName(id) {
             <input type="date" v-model="form.performed_at" required />
           </div>
           <div class="field">
-            <label>Replaced maintenance item (optional)</label>
+            <label>Replaced maintenance plan (optional)</label>
             <select v-model="form.replaced_maintenance_item_id" :disabled="!form.asset_id">
               <option value="">None</option>
-              <option v-for="item in itemsForAsset" :key="item.id" :value="item.id">
-                {{ item.name }}
+              <option v-for="plan in plansForAsset" :key="plan.id" :value="plan.id">
+                {{ plan.name }}
               </option>
             </select>
           </div>
@@ -187,7 +187,7 @@ function maintenanceItemName(id) {
               <th>Date</th>
               <th>Asset</th>
               <th>Description</th>
-              <th>Replaced item</th>
+              <th>Replaced plan</th>
               <th></th>
             </tr>
           </thead>
@@ -196,7 +196,7 @@ function maintenanceItemName(id) {
               <td>{{ entry.performed_at }}</td>
               <td>{{ assetName(entry.asset_id) }}</td>
               <td>{{ entry.description }}</td>
-              <td class="muted">{{ maintenanceItemName(entry.replaced_maintenance_item_id) }}</td>
+              <td class="muted">{{ maintenancePlanName(entry.replaced_maintenance_item_id) }}</td>
               <td class="row-actions">
                 <button @click="handleEdit(entry)">Edit</button>
                 <button class="danger" @click="handleDelete(entry.id)">Delete</button>

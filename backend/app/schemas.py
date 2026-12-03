@@ -43,10 +43,10 @@ class Asset(AssetBase):
     service_manual_original_name: str | None = None
 
 
-# ---------- MaintenanceItem ----------
+# ---------- MaintenancePlan ----------
 
 
-class MaintenanceItemBase(BaseModel):
+class MaintenancePlanBase(BaseModel):
     asset_id: int
     sku: str | None = None
     name: str
@@ -56,15 +56,15 @@ class MaintenanceItemBase(BaseModel):
     estimated_cost: Decimal | None = None
 
 
-class MaintenanceItemCreate(MaintenanceItemBase):
+class MaintenancePlanCreate(MaintenancePlanBase):
     pass
 
 
-class MaintenanceItemUpdate(MaintenanceItemBase):
+class MaintenancePlanUpdate(MaintenancePlanBase):
     pass
 
 
-class MaintenanceItem(MaintenanceItemBase):
+class MaintenancePlan(MaintenancePlanBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -72,7 +72,7 @@ class MaintenanceItem(MaintenanceItemBase):
     created_at: datetime
 
 
-class MaintenanceItemForecast(MaintenanceItem):
+class MaintenancePlanForecast(MaintenancePlan):
     asset_name: str
     next_due_at: date | None
     status: str  # "overdue" | "due_soon" | "ok" | "unscheduled"

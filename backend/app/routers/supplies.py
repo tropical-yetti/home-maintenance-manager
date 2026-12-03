@@ -15,8 +15,8 @@ def list_supplies(db: Session = Depends(get_db)):
 @router.post("", response_model=schemas.Supply, status_code=201)
 def create_supply(payload: schemas.SupplyCreate, db: Session = Depends(get_db)):
     if payload.maintenance_item_id is not None:
-        if db.get(models.MaintenanceItem, payload.maintenance_item_id) is None:
-            raise HTTPException(status_code=404, detail="Maintenance item not found")
+        if db.get(models.MaintenancePlan, payload.maintenance_item_id) is None:
+            raise HTTPException(status_code=404, detail="Maintenance plan not found")
     supply = models.Supply(**payload.model_dump())
     db.add(supply)
     db.commit()
@@ -38,8 +38,8 @@ def update_supply(supply_id: int, payload: schemas.SupplyUpdate, db: Session = D
     if supply is None:
         raise HTTPException(status_code=404, detail="Supply not found")
     if payload.maintenance_item_id is not None:
-        if db.get(models.MaintenanceItem, payload.maintenance_item_id) is None:
-            raise HTTPException(status_code=404, detail="Maintenance item not found")
+        if db.get(models.MaintenancePlan, payload.maintenance_item_id) is None:
+            raise HTTPException(status_code=404, detail="Maintenance plan not found")
     for field, value in payload.model_dump().items():
         setattr(supply, field, value)
     db.commit()

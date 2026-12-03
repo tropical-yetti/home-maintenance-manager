@@ -12,7 +12,7 @@ const emptyForm = {
   estimated_cost: "",
 };
 
-const items = ref([]);
+const plans = ref([]);
 const assets = ref([]);
 const form = reactive({ ...emptyForm });
 const editingId = ref(null);
@@ -20,9 +20,9 @@ const error = ref(null);
 
 function load() {
   api
-    .get("/maintenance-items")
+    .get("/maintenance-plans")
     .then((data) => {
-      items.value = data;
+      plans.value = data;
     })
     .catch((e) => {
       error.value = e.message;
@@ -57,9 +57,9 @@ async function handleSubmit() {
   };
   try {
     if (editingId.value) {
-      await api.put(`/maintenance-items/${editingId.value}`, payload);
+      await api.put(`/maintenance-plans/${editingId.value}`, payload);
     } else {
-      await api.post("/maintenance-items", payload);
+      await api.post("/maintenance-plans", payload);
     }
     resetForm();
     load();
@@ -68,22 +68,22 @@ async function handleSubmit() {
   }
 }
 
-function handleEdit(item) {
-  editingId.value = item.id;
-  form.asset_id = String(item.asset_id);
-  form.sku = item.sku || "";
-  form.name = item.name;
-  form.description = item.description || "";
-  form.interval_months = String(item.interval_months);
-  form.quantity_in_stock = item.quantity_in_stock ?? "";
-  form.estimated_cost = item.estimated_cost ?? "";
+function handleEdit(plan) {
+  editingId.value = plan.id;
+  form.asset_id = String(plan.asset_id);
+  form.sku = plan.sku || "";
+  form.name = plan.name;
+  form.description = plan.description || "";
+  form.interval_months = String(plan.interval_months);
+  form.quantity_in_stock = plan.quantity_in_stock ?? "";
+  form.estimated_cost = plan.estimated_cost ?? "";
 }
 
 async function handleDelete(id) {
-  if (!confirm("Delete this maintenance item?")) return;
+  if (!confirm("Delete this maintenance plan?")) return;
   error.value = null;
   try {
-    await api.del(`/maintenance-items/${id}`);
+    await api.del(`/maintenance-plans/${id}`);
     load();
   } catch (err) {
     error.value = err.message;
@@ -100,7 +100,7 @@ function assetName(id) {
     <div v-if="error" class="error-banner">{{ error }}</div>
 
     <div class="card">
-      <h2>{{ editingId ? "Edit maintenance item" : "New maintenance item" }}</h2>
+      <h2>{{ editingId ? "Edit maintenance plan" : "New maintenance plan" }}</h2>
       <form @submit.prevent="handleSubmit">
         <div class="form-grid">
           <div class="field">
@@ -152,7 +152,7 @@ function assetName(id) {
         </div>
         <div class="form-actions">
           <button type="submit" class="primary">
-            {{ editingId ? "Save changes" : "Add maintenance item" }}
+            {{ editingId ? "Save changes" : "Add maintenance plan" }}
           </button>
           <button v-if="editingId" type="button" @click="resetForm">Cancel</button>
         </div>
@@ -160,8 +160,8 @@ function assetName(id) {
     </div>
 
     <div class="card">
-      <h2>Maintenance items</h2>
-      <p v-if="items.length === 0" class="muted">No maintenance items yet.</p>
+      <h2>Maintenance plans</h2>
+      <p v-if="plans.length === 0" class="muted">No maintenance plans yet.</p>
       <div v-else class="table-scroll">
         <table>
           <thead>
@@ -177,17 +177,17 @@ function assetName(id) {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="item in items" :key="item.id">
-              <td>{{ assetName(item.asset_id) }}</td>
-              <td>{{ item.name }}</td>
-              <td class="muted">{{ item.sku || "—" }}</td>
-              <td>{{ item.interval_months }} mo</td>
-              <td class="muted">{{ item.quantity_in_stock ?? "—" }}</td>
-              <td class="muted">{{ item.estimated_cost != null ? Number(item.estimated_cost).toFixed(2) : "—" }}</td>
-              <td class="muted">{{ item.last_performed_at || "never" }}</td>
+            <tr v-for="plan in plans" :key="plan.id">
+              <td>{{ assetName(plan.asset_id) }}</td>
+              <td>{{ plan.name }}</td>
+              <td class="muted">{{ plan.sku || "—" }}</td>
+              <td>{{ plan.interval_months }} mo</td>
+              <td class="muted">{{ plan.quantity_in_stock ?? "—" }}</td>
+              <td class="muted">{{ plan.estimated_cost != null ? Number(plan.estimated_cost).toFixed(2) : "—" }}</td>
+              <td class="muted">{{ plan.last_performed_at || "never" }}</td>
               <td class="row-actions">
-                <button @click="handleEdit(item)">Edit</button>
-                <button class="danger" @click="handleDelete(item.id)">Delete</button>
+                <button @click="handleEdit(plan)">Edit</button>
+                <button class="danger" @click="handleDelete(plan.id)">Delete</button>
               </td>
             </tr>
           </tbody>

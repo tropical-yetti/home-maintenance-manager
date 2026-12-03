@@ -11,15 +11,15 @@ def _validate_refs(payload, db: Session):
     if db.get(models.Asset, payload.asset_id) is None:
         raise HTTPException(status_code=404, detail="Asset not found")
     if payload.replaced_maintenance_item_id is not None:
-        if db.get(models.MaintenanceItem, payload.replaced_maintenance_item_id) is None:
-            raise HTTPException(status_code=404, detail="Maintenance item not found")
+        if db.get(models.MaintenancePlan, payload.replaced_maintenance_item_id) is None:
+            raise HTTPException(status_code=404, detail="Maintenance plan not found")
 
 
 def _adjust_stock(item_id: int, delta: int, db: Session):
     """delta=-1 consumes a unit (allowed to go negative — it just means the part
     wasn't in stock and was bought specifically for this), delta=+1 gives it back.
     No-op for items that don't track stock at all (quantity_in_stock is None)."""
-    item = db.get(models.MaintenanceItem, item_id)
+    item = db.get(models.MaintenancePlan, item_id)
     if item is not None and item.quantity_in_stock is not None:
         item.quantity_in_stock += delta
 
@@ -42,7 +42,7 @@ def _sync_replaced_item_cycle(
 
     if previous_replaced_item_id == new_id:
         if new_id is not None:
-            item = db.get(models.MaintenanceItem, new_id)
+            item = db.get(models.MaintenancePlan, new_id)
             item.last_performed_at = entry.performed_at
             db.commit()
         return
@@ -51,7 +51,7 @@ def _sync_replaced_item_cycle(
         _adjust_stock(previous_replaced_item_id, +1, db)
 
     if new_id is not None:
-        item = db.get(models.MaintenanceItem, new_id)
+        item = db.get(models.MaintenancePlan, new_id)
         item.last_performed_at = entry.performed_at
         _adjust_stock(new_id, -1, db)
 

@@ -58,7 +58,7 @@ class Asset(Base):
     parent: Mapped["Asset | None"] = relationship(back_populates="children", remote_side=[id])
     children: Mapped[list["Asset"]] = relationship(back_populates="parent")
     location: Mapped["Location | None"] = relationship()
-    maintenance_items: Mapped[list["MaintenanceItem"]] = relationship(
+    maintenance_plans: Mapped[list["MaintenancePlan"]] = relationship(
         back_populates="asset", cascade="all, delete-orphan"
     )
     extraordinary_maintenances: Mapped[list["ExtraordinaryMaintenance"]] = relationship(
@@ -66,10 +66,10 @@ class Asset(Base):
     )
 
 
-class MaintenanceItem(Base):
+class MaintenancePlan(Base):
     """A recurring maintenance task defined for an asset (e.g. 'Filter replacement' every 12 months)."""
 
-    __tablename__ = "maintenance_items"
+    __tablename__ = "maintenance_plans"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     asset_id: Mapped[int] = mapped_column(ForeignKey("assets.id"), nullable=False)
@@ -86,7 +86,7 @@ class MaintenanceItem(Base):
     estimated_cost: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
-    asset: Mapped["Asset"] = relationship(back_populates="maintenance_items")
+    asset: Mapped["Asset"] = relationship(back_populates="maintenance_plans")
     supplies: Mapped[list["Supply"]] = relationship(back_populates="maintenance_item")
     replaced_by: Mapped[list["ExtraordinaryMaintenance"]] = relationship(
         back_populates="replaced_maintenance_item"
@@ -100,7 +100,7 @@ class MaintenanceItem(Base):
 
 
 class Supply(Base):
-    """A consumable/part (insumo) used for maintenance, optionally tied to a specific maintenance item."""
+    """A consumable/part (insumo) used for maintenance, optionally tied to a specific maintenance plan."""
 
     __tablename__ = "supplies"
 
@@ -110,16 +110,19 @@ class Supply(Base):
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     unit: Mapped[str | None] = mapped_column(String(40), nullable=True)
     quantity_in_stock: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Column/attribute still say "maintenance_item" even though the referenced table is
+    # now maintenance_plans — this FK is replaced outright by the MaintenancePlanSupply
+    # join table in the very next slice, so renaming it now would just be thrown away.
     maintenance_item_id: Mapped[int | None] = mapped_column(
-        ForeignKey("maintenance_items.id"), nullable=True
+        ForeignKey("maintenance_plans.id"), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
-    maintenance_item: Mapped["MaintenanceItem | None"] = relationship(back_populates="supplies")
+    maintenance_item: Mapped["MaintenancePlan | None"] = relationship(back_populates="supplies")
 
 
 class ExtraordinaryMaintenance(Base):
-    """An unscheduled maintenance event, optionally recording which maintenance item it replaced."""
+    """An unscheduled maintenance event, optionally recording which maintenance plan it replaced."""
 
     __tablename__ = "extraordinary_maintenances"
 
@@ -127,14 +130,17 @@ class ExtraordinaryMaintenance(Base):
     asset_id: Mapped[int] = mapped_column(ForeignKey("assets.id"), nullable=False)
     performed_at: Mapped[date] = mapped_column(Date, nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
+    # Same deliberate non-rename as Supply.maintenance_item_id above: this whole model
+    # (and this field with it) gets absorbed into WorkOrder.maintenance_plan_id once
+    # WorkOrder lands, so there's no point renaming it to "...plan_id" in between.
     replaced_maintenance_item_id: Mapped[int | None] = mapped_column(
-        ForeignKey("maintenance_items.id"), nullable=True
+        ForeignKey("maintenance_plans.id"), nullable=True
     )
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     asset: Mapped["Asset"] = relationship(back_populates="extraordinary_maintenances")
-    replaced_maintenance_item: Mapped["MaintenanceItem | None"] = relationship(
+    replaced_maintenance_item: Mapped["MaintenancePlan | None"] = relationship(
         back_populates="replaced_by"
     )
 
