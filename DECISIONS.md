@@ -678,6 +678,56 @@ slice took priority.
   sorting/filtering/receipt-display, empty states) plus a manual read of
   the breakpoint CSS.
 
+## 2026-12-03 — WorkOrder form as a bottom sheet/modal, with supply steppers (PLAN.md §5.1)
+
+Third and final Fase 2 slice chosen by explicit user selection — the last
+of the three remaining candidates, leaving only the dynamic Asset form
+still open in the backlog.
+
+- **Overlay, not an always-inline form**: `WorkOrdersPage`'s form used to
+  sit permanently above the table. It's now only rendered while
+  `showForm` is true, triggered by a new "+ New work order" button (next
+  to the "Work orders" heading) or by clicking "Edit" on a row. This
+  matches PLAN.md's wording for this item specifically ("Apresentar como
+  Bottom Sheet / Tela Cheia... e Modal Centralizado"), unlike the other
+  pages' forms, which stay inline (not called out by name in PLAN.md the
+  way this one is).
+- **CSS-only breakpoint, same approach as the nav shell and the Almanac
+  timeline**: `.wo-sheet-overlay`/`.wo-sheet` render identically in the
+  template regardless of viewport; `@media (max-width: 767px)` is what
+  turns the centered modal into a bottom-anchored sheet (flush to the
+  bottom edge, rounded top corners only, taller max-height). No JS
+  viewport detection.
+- **Three ways to close**: the sheet's own "✕", the existing "Cancel"
+  button (now shown unconditionally, not just while editing — a "New
+  work order" sheet needs a way to be dismissed too), and clicking the
+  backdrop itself (`@click.stop` on the panel keeps clicks inside the
+  sheet from bubbling up and closing it).
+- **Supply quantity steppers** (`-`/`+` buttons flanking the number
+  input, floored at 1) replace the bare number input per PLAN.md's
+  explicit mention of "steppers -/+ para insumos" for this form — camera
+  upload for the receipt field was already in place from the earlier
+  receipt-attachment slice, so that part of PLAN.md's requirement needed
+  no further work here.
+- **The "+ OS" global FAB (mentioned in PLAN.md §5.1 under the mobile
+  bottom nav) is still not built.** The nav-shell slice deferred it
+  specifically until this bottom-sheet redesign existed; now that it
+  does, building a *global* FAB (reachable from any page, not just
+  `WorkOrdersPage`) would still need a way for `App.vue` to trigger
+  `WorkOrdersPage`'s own `openNewForm` across routes — e.g. a shared
+  store/event bus, or moving the sheet itself up into `App.vue`. That's
+  a real scope increase on its own and still isn't needed to satisfy
+  this slice's actual goal (the form's presentation style), so it's left
+  as an explicitly separate, not-yet-scheduled piece of backlog rather
+  than folded in here.
+- Existing tests were adjusted for the new interaction model (opening the
+  sheet before interacting with the form) rather than left to accidentally
+  pass against stale assumptions; new tests cover open/close via all three
+  affordances and the stepper's floor-at-1 behavior.
+- No live-UI browser verification this slice (same disclosed limitation
+  as every prior frontend-only slice) — relied on the updated/new test
+  coverage plus a manual read of the breakpoint CSS.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the
