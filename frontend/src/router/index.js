@@ -4,6 +4,8 @@ import AssetsPage from "../pages/AssetsPage.vue";
 import MaintenancePlansPage from "../pages/MaintenancePlansPage.vue";
 import SuppliesPage from "../pages/SuppliesPage.vue";
 import WorkOrdersPage from "../pages/WorkOrdersPage.vue";
+import LocationsPage from "../pages/LocationsPage.vue";
+import ServiceProvidersPage from "../pages/ServiceProvidersPage.vue";
 
 const router = createRouter({
   history: createWebHistory(),
@@ -13,6 +15,8 @@ const router = createRouter({
     { path: "/maintenance-plans", name: "maintenance-plans", component: MaintenancePlansPage },
     { path: "/supplies", name: "supplies", component: SuppliesPage },
     { path: "/work-orders", name: "work-orders", component: WorkOrdersPage },
+    { path: "/locations", name: "locations", component: LocationsPage },
+    { path: "/service-providers", name: "service-providers", component: ServiceProvidersPage },
   ],
 });
 

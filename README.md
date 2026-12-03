@@ -223,12 +223,14 @@ baked in at build time) explicitly instead of relying on the LAN defaults.
   once, and this is tracked separately from `status` (an otherwise-"ok"
   plan can still be flagged for a low-stock part).
 - **Location** — a room/area of the property (optionally nested, e.g.
-  "Backyard" > "Shed"). `Asset.location_id` references it; still no
-  dedicated UI for managing locations themselves (API only — picking an
-  existing one is done from the Asset form's dropdown).
+  "Backyard" > "Shed"). `Asset.location_id` references it; managed via its
+  own lean CRUD screen (`LocationsPage.vue`, `/api/locations`), in addition
+  to being pickable from the Asset form's dropdown.
 - **Service provider** — a lean contact book entry for a contractor/
   technician (name, specialty, phone/email, notes). Referenced (optionally)
-  by `WorkOrder.provider_id`.
+  by `WorkOrder.provider_id`; managed via its own lean CRUD screen
+  (`ServiceProvidersPage.vue`, `/api/service-providers`), in addition to
+  being pickable from the Work Order form's dropdown.
 
 This model is the current, shipped state. [`PLAN.md`](PLAN.md) describes
 where it's still headed — adding the budget-forecasting calculations

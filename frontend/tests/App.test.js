@@ -23,6 +23,8 @@ function testRouter() {
       { path: "/maintenance-plans", component: Stub },
       { path: "/supplies", component: Stub },
       { path: "/work-orders", component: Stub },
+      { path: "/locations", component: Stub },
+      { path: "/service-providers", component: Stub },
     ],
   });
 }
@@ -43,9 +45,15 @@ describe("App", () => {
     await router.isReady();
 
     const text = wrapper.text();
-    ["Forecast", "Assets", "Maintenance Plans", "Supplies", "Work Orders"].forEach((label) =>
-      expect(text).toContain(label)
-    );
+    [
+      "Forecast",
+      "Assets",
+      "Maintenance Plans",
+      "Supplies",
+      "Work Orders",
+      "Locations",
+      "Service Providers",
+    ].forEach((label) => expect(text).toContain(label));
   });
 
   it("loads the forecast on mount", async () => {

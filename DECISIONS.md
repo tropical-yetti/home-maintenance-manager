@@ -526,6 +526,31 @@ computed field reading them:
   surfaces it as its own column plus its own notification-banner count,
   rather than folding it into the existing overdue/due-soon badge.
 
+## 2026-12-03 — Lean CRUD screens for `Location` and `ServiceProvider`
+
+Eleventh slice, and the first pure-frontend one in a while: `PLAN.md`'s
+Fase 2 calls for "telas CRUD enxutas para Locations e ServiceProviders".
+Both entities' backend (models, schemas, full `/api/locations` and
+`/api/service-providers` CRUD, including `Location`'s self-referential
+`parent_location_id` validation) already existed and was already covered by
+`test_locations_and_providers.py` — this slice is UI only, no backend
+changes at all.
+
+- **`LocationsPage.vue`** (new) — mirrors `AssetsPage.vue`'s
+  parent-candidate pattern (`parent_location_id`, excluding the location
+  being edited from its own dropdown, same "can't be its own parent" UX).
+- **`ServiceProvidersPage.vue`** (new) — a flat form/table, no self-reference
+  to worry about (name, specialty, phone, email, notes).
+- Both wired into `router/index.js` and `App.vue`'s nav. Both are still also
+  pickable from their existing dropdown locations (Asset form for
+  `Location`, Work Order form for `ServiceProvider`) — the new pages are an
+  addition, not a replacement for that inline picking.
+- No live-UI browser verification this slice (no browser automation tool
+  available in this session, same disclosed limitation as the `WorkOrder`
+  slice) — relied on the Vue test suite (which asserts the exact payload
+  shape each form sends matches what the already-tested backend endpoints
+  expect) plus a direct curl round-trip against both endpoints.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the
