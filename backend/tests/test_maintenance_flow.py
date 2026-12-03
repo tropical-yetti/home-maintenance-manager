@@ -22,7 +22,7 @@ def test_asset_without_financial_fields_defaults_to_none():
     body = response.json()
     assert body["purchase_value"] is None
     assert body["purchase_date"] is None
-    assert body["useful_life_years"] is None
+    assert body["useful_life_months"] is None
 
 
 def test_asset_financial_fields_round_trip():
@@ -33,14 +33,14 @@ def test_asset_financial_fields_round_trip():
             "brand": "Brastemp",
             "purchase_value": "3499.90",
             "purchase_date": "2024-03-15",
-            "useful_life_years": 10,
+            "useful_life_months": 120,
         },
     )
     assert response.status_code == 201
     body = response.json()
     assert body["purchase_value"] == "3499.90"
     assert body["purchase_date"] == "2024-03-15"
-    assert body["useful_life_years"] == 10
+    assert body["useful_life_months"] == 120
 
     updated = client.put(
         f"/api/assets/{body['id']}",
@@ -49,11 +49,28 @@ def test_asset_financial_fields_round_trip():
             "brand": "Brastemp",
             "purchase_value": "3599.00",
             "purchase_date": "2024-03-15",
-            "useful_life_years": 12,
+            "useful_life_months": 144,
         },
     ).json()
     assert updated["purchase_value"] == "3599.00"
-    assert updated["useful_life_years"] == 12
+    assert updated["useful_life_months"] == 144
+
+
+def test_asset_meter_fields_round_trip():
+    response = client.post(
+        "/api/assets",
+        json={"name": "Car", "category": "vehicle", "current_meter": 15000, "meter_unit": "km"},
+    )
+    assert response.status_code == 201
+    body = response.json()
+    assert body["current_meter"] == 15000
+    assert body["meter_unit"] == "km"
+
+    updated = client.put(
+        f"/api/assets/{body['id']}",
+        json={"name": "Car", "category": "vehicle", "current_meter": 15200, "meter_unit": "km"},
+    ).json()
+    assert updated["current_meter"] == 15200
 
 
 def test_asset_residual_value_defaults_to_zero_and_capex_fields_are_optional():
@@ -249,6 +266,40 @@ def test_maintenance_plan_estimated_cost_defaults_to_none_and_rounds_trips():
         },
     ).json()
     assert updated["estimated_cost"] == "99.90"
+
+
+def test_maintenance_plan_requires_at_least_one_interval():
+    asset = client.post("/api/assets", json={"name": "Car", "category": "vehicle"}).json()
+
+    response = client.post(
+        "/api/maintenance-plans",
+        json={
+            "asset_id": asset["id"],
+            "sku": None,
+            "name": "Oil change",
+            "description": None,
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_maintenance_plan_meter_only_interval_is_allowed():
+    asset = client.post("/api/assets", json={"name": "Car", "category": "vehicle"}).json()
+
+    response = client.post(
+        "/api/maintenance-plans",
+        json={
+            "asset_id": asset["id"],
+            "sku": None,
+            "name": "Oil change",
+            "description": None,
+            "interval_meter": 10000,
+        },
+    )
+    assert response.status_code == 201
+    body = response.json()
+    assert body["interval_months"] is None
+    assert body["interval_meter"] == 10000
 
 
 def test_forecast_due_soon_window_is_15_days():

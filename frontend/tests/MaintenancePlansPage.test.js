@@ -18,8 +18,10 @@ function sampleItem(overrides = {}) {
     name: "Filter cleaning",
     description: null,
     interval_months: 6,
+    interval_meter: null,
     estimated_cost: null,
     last_performed_at: null,
+    last_performed_meter: null,
     ...overrides,
   };
 }
@@ -80,6 +82,7 @@ describe("MaintenancePlansPage", () => {
       name: "Filter cleaning",
       description: null,
       interval_months: 6,
+      interval_meter: null,
       estimated_cost: null,
     });
   });
@@ -92,7 +95,7 @@ describe("MaintenancePlansPage", () => {
     const inputs = formInputs(wrapper);
     await inputs[0].setValue("Filter cleaning");
     await inputs[2].setValue("6"); // interval_months
-    await inputs[3].setValue("89.90"); // estimated_cost
+    await inputs[4].setValue("89.90"); // estimated_cost
     await wrapper.find("form").trigger("submit.prevent");
     await flushPromises();
 
@@ -102,8 +105,43 @@ describe("MaintenancePlansPage", () => {
       name: "Filter cleaning",
       description: null,
       interval_months: 6,
+      interval_meter: null,
       estimated_cost: 89.9,
     });
+  });
+
+  it("creates an item with a meter-only interval", async () => {
+    const wrapper = await mountWithData([]);
+    api.post.mockResolvedValue({});
+
+    await wrapper.find("select").setValue("1");
+    const inputs = formInputs(wrapper);
+    await inputs[0].setValue("Oil change");
+    await inputs[3].setValue("10000"); // interval_meter
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+
+    expect(api.post).toHaveBeenCalledWith("/maintenance-plans", {
+      asset_id: 1,
+      sku: null,
+      name: "Oil change",
+      description: null,
+      interval_months: null,
+      interval_meter: 10000,
+      estimated_cost: null,
+    });
+  });
+
+  it("shows an error and does not submit when both intervals are empty", async () => {
+    const wrapper = await mountWithData([]);
+
+    await wrapper.find("select").setValue("1");
+    await formInputs(wrapper)[0].setValue("Oil change");
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+
+    expect(api.post).not.toHaveBeenCalled();
+    expect(wrapper.find(".error-banner").text()).toContain("at least one");
   });
 
   it("lists items showing the estimated cost, falling back to '—'", async () => {
@@ -127,7 +165,7 @@ describe("MaintenancePlansPage", () => {
     expect(inputs[0].element.value).toBe("Filter cleaning");
     expect(inputs[1].element.value).toBe("FLT-01");
     expect(inputs[2].element.value).toBe("6");
-    expect(inputs[3].element.value).toBe("89.90");
+    expect(inputs[4].element.value).toBe("89.90");
   });
 
   it("saving while editing calls PUT with the edited values", async () => {
@@ -145,6 +183,7 @@ describe("MaintenancePlansPage", () => {
       name: "Filter cleaning",
       description: null,
       interval_months: 12,
+      interval_meter: null,
       estimated_cost: null,
     });
   });

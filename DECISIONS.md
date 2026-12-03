@@ -429,10 +429,58 @@ maintenance" UX flow. Full unification in one PR, per `PLAN.md` §3.4/§3.5:
   PDF-manual-specific; generalizing it is its own small decision, not worth
   bundling into an already-large slice).
 
+## 2026-12-03 — Asset meter, `useful_life_months`, and meter fields on `MaintenancePlan`/`WorkOrder`
+
+Eighth slice of `PLAN.md`'s Fase 1, picking up the three fields explicitly
+deferred at the end of the `WorkOrder` slice above (`meter_at_execution`,
+`extends_life_months`, plus their prerequisites):
+
+- **`Asset.useful_life_years` renamed to `useful_life_months`** — per
+  `PLAN.md` §3.2, so `WorkOrder.extends_life_months` can add to it directly
+  without a years/months unit mismatch. Data migration is `months =
+  years * 12` (exact, no rounding loss going forward); the downgrade
+  (`years = months // 12`) is a deliberate, documented one-way lossy
+  reversal for any value that isn't an exact multiple of 12 — same stance
+  as the "no pre-migration backup for now" position elsewhere in this file.
+- **`Asset.current_meter` / `meter_unit`** (new, both nullable) — an
+  optional usage meter (odometer/hour-meter) for assets better tracked by
+  usage than elapsed time (vehicles, generators). User-settable directly,
+  and also advanced automatically by `WorkOrder.meter_at_execution` — but
+  only forward, since it's a real-world reading that a backdated entry
+  shouldn't be able to decrease.
+- **`MaintenancePlan.interval_meter` / `last_performed_meter`** (new,
+  nullable) — `interval_months` is now nullable too, with a Pydantic
+  `model_validator` requiring at least one of the two intervals (a plan can
+  be time-based, meter-based, or both). `next_due_at` is unchanged
+  (time-based only) — see "still deferred" below.
+- **`WorkOrder.meter_at_execution` / `extends_life_months`** (new, both
+  nullable) — `meter_at_execution` updates `Asset.current_meter` and (if the
+  work order is against a plan) `MaintenancePlan.last_performed_meter`,
+  forward-only, same rule as above. `extends_life_months` only takes effect
+  when `work_type="upgrade"`; unlike the latest-value fields above, it's a
+  cumulative additive effect (like stock consumption), so it's reversed
+  symmetrically on both update (reverse-old-then-reapply-new) and delete
+  (reverse-only) — the same pattern `WorkOrderSupplyUsage` already
+  established for stock.
+- **Downgrade safety net**: making `interval_months` nullable means a
+  meter-only plan can exist after the upgrade; the downgrade defaults any
+  such row's `interval_months` to `0` before re-applying `NOT NULL`, so a
+  meter-only plan created post-upgrade doesn't make the downgrade itself
+  fail outright. Verified by seeding exactly that row in the migration
+  ritual before downgrading.
+- **Still deferred — the actual meter-aware `ForecastService` rewrite**
+  (`PLAN.md` §4.1): the due-soon window change from 15 to 30 days,
+  meter-based overdue/due-soon classification, `active`-status asset
+  filtering, and `missing_supply` alerts. `PLAN.md`'s own text scopes this
+  rewrite to Fase 2, so `forecast.py`'s `_status` logic and
+  `DUE_SOON_WINDOW_DAYS` constant are untouched this slice — the new
+  `interval_meter`/`last_performed_meter` fields are populated (write side)
+  but not yet read by the forecast calculation.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the
-  `purchase_value`/`purchase_date`/`useful_life_years` fields that will
+  `purchase_value`/`purchase_date`/`useful_life_months` fields that will
   eventually feed it (see entry above). No formula, no UI for it yet.
 
 - **Vite major upgrade (5 → 8)**: would resolve a moderate/high `npm audit`

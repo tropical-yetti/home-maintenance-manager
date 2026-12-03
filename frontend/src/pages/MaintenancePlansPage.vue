@@ -8,6 +8,7 @@ const emptyForm = {
   name: "",
   description: "",
   interval_months: "",
+  interval_meter: "",
   estimated_cost: "",
 };
 
@@ -45,12 +46,17 @@ function resetForm() {
 
 async function handleSubmit() {
   error.value = null;
+  if (form.interval_months === "" && form.interval_meter === "") {
+    error.value = "Set at least one of interval (months) or interval (meter).";
+    return;
+  }
   const payload = {
     asset_id: Number(form.asset_id),
     sku: form.sku || null,
     name: form.name,
     description: form.description || null,
-    interval_months: Number(form.interval_months),
+    interval_months: form.interval_months === "" ? null : Number(form.interval_months),
+    interval_meter: form.interval_meter === "" ? null : Number(form.interval_meter),
     estimated_cost: form.estimated_cost === "" ? null : form.estimated_cost,
   };
   try {
@@ -72,7 +78,8 @@ function handleEdit(plan) {
   form.sku = plan.sku || "";
   form.name = plan.name;
   form.description = plan.description || "";
-  form.interval_months = String(plan.interval_months);
+  form.interval_months = plan.interval_months ?? "";
+  form.interval_meter = plan.interval_meter ?? "";
   form.estimated_cost = plan.estimated_cost ?? "";
 }
 
@@ -120,8 +127,12 @@ function assetName(id) {
             <input v-model="form.sku" />
           </div>
           <div class="field">
-            <label>Interval (months) *</label>
-            <input type="number" min="1" v-model="form.interval_months" required />
+            <label>Interval, in months (optional)</label>
+            <input type="number" min="1" v-model="form.interval_months" />
+          </div>
+          <div class="field">
+            <label>Interval, in meter units (optional)</label>
+            <input type="number" min="1" v-model="form.interval_meter" />
           </div>
           <div class="field">
             <label>Estimated cost (optional)</label>
@@ -168,9 +179,16 @@ function assetName(id) {
               <td>{{ assetName(plan.asset_id) }}</td>
               <td>{{ plan.name }}</td>
               <td class="muted">{{ plan.sku || "—" }}</td>
-              <td>{{ plan.interval_months }} mo</td>
+              <td>
+                <template v-if="plan.interval_months != null">{{ plan.interval_months }} mo</template>
+                <template v-if="plan.interval_months != null && plan.interval_meter != null"> / </template>
+                <template v-if="plan.interval_meter != null">{{ plan.interval_meter }} meter</template>
+              </td>
               <td class="muted">{{ plan.estimated_cost != null ? Number(plan.estimated_cost).toFixed(2) : "—" }}</td>
-              <td class="muted">{{ plan.last_performed_at || "never" }}</td>
+              <td class="muted">
+                {{ plan.last_performed_at || "never" }}
+                <template v-if="plan.last_performed_meter != null">({{ plan.last_performed_meter }})</template>
+              </td>
               <td class="row-actions">
                 <button @click="handleEdit(plan)">Edit</button>
                 <button class="danger" @click="handleDelete(plan.id)">Delete</button>

@@ -146,26 +146,34 @@ baked in at build time) explicitly instead of relying on the LAN defaults.
   defaulting to `appliance`) and `status` (`active`/`in_maintenance`/
   `retired`, defaulting to `active`); an optional `location_id` (which
   `Location` it's in) and `parent_id` (for sub-assets, e.g. a car's tire
-  set); purchase value, purchase date, and useful life in years; warranty
+  set); purchase value, purchase date, and useful life in months; warranty
   expiry, replacement value, and residual value (`residual_value` defaulting
   to `0.00`). The CAPEX fields aren't used in any calculation yet, but are
-  laid in ahead of `PLAN.md`'s CAPEX monthly-reserve forecast. This is the
-  evolution of what used to be a dedicated `Appliance` model — renamed and
-  generalized per `PLAN.md`, in place everywhere now (`/api/assets`,
-  `AssetsPage.vue`, `asset_id` on the entities below).
+  laid in ahead of `PLAN.md`'s CAPEX monthly-reserve forecast. Also tracks an
+  optional usage meter — `current_meter` and `meter_unit` (e.g. `"km"`,
+  `"hours"`) — for assets better tracked by odometer/hour-meter than by
+  elapsed time (vehicles, generators); both nullable, most assets have no
+  meter. User-settable directly, and also advanced automatically (forward
+  only) by `WorkOrder.meter_at_execution`. This is the evolution of what used
+  to be a dedicated `Appliance` model — renamed and generalized per
+  `PLAN.md`, in place everywhere now (`/api/assets`, `AssetsPage.vue`,
+  `asset_id` on the entities below).
 - **Maintenance plan** — a recurring maintenance task for an asset: SKU
-  (optional), name, description, interval in months. Covers both
-  part-specific tasks ("Filter replacement", SKU `ABC123`, 12 months) and
-  generic tasks with no SKU ("Washing", 6 months). Also tracks an optional
-  estimated cost (labor + parts per occurrence) — the input `PLAN.md`'s
-  `OPEX_prev` budget projection (§4.2.A) needs; not used in any calculation
-  yet. `last_performed_at` is a derived cache, updated from the most recent
+  (optional), name, description, and at least one of `interval_months` or
+  `interval_meter` (enforced by a Pydantic validator — a plan can be
+  time-based, meter-based, or both). Covers both part-specific tasks
+  ("Filter replacement", SKU `ABC123`, 12 months) and generic tasks with no
+  SKU ("Washing", 6 months), as well as meter-based tasks ("Oil change",
+  every 10,000 km). Also tracks an optional estimated cost (labor + parts
+  per occurrence) — the input `PLAN.md`'s `OPEX_prev` budget projection
+  (§4.2.A) needs; not used in any calculation yet. `last_performed_at` and
+  `last_performed_meter` are derived caches, updated from the most recent
   `WorkOrder` logged against the plan (any `work_type`). This is the
   evolution of what used to be a dedicated `MaintenanceItem`
   model — renamed per `PLAN.md` (`/api/maintenance-plans`,
   `MaintenancePlansPage.vue`), the same way `Appliance` became `Asset`.
-  `plan_type`/`interval_meter`/`last_performed_meter` from `PLAN.md` §3.3
-  aren't added yet — see `DECISIONS.md` for why.
+  The forecast calculation itself is still purely time-based — meter-aware
+  due/overdue classification is deferred to Fase 2, see `DECISIONS.md`.
 - **Supply** — consumable/part catalog (insumos): name, SKU, description,
   unit, stock quantity, and an optional `unit_cost` (for valuing stock on
   hand and estimating replacement cost). Linked to the maintenance plans
@@ -182,13 +190,18 @@ baked in at build time) explicitly instead of relying on the LAN defaults.
   description, cost (defaulting to `0.00`), optional notes, an optional
   `maintenance_plan_id` (performing a work order against a plan resets that
   plan's cycle, regardless of `work_type`) and an optional `provider_id`
-  (which `ServiceProvider` did the work). Unifies what used to be two
-  separate things: the old `ExtraordinaryMaintenance` model (ad-hoc repairs)
-  and `MaintenancePlan`'s `log-completion` endpoint (routine preventive
-  execution) — both are gone now, replaced by `/api/work-orders` and
-  `WorkOrdersPage.vue`. Still deferred (their prerequisites don't exist
-  yet): `meter_at_execution`, `extends_life_months`, and a receipt
-  attachment — see `DECISIONS.md`.
+  (which `ServiceProvider` did the work). Also tracks an optional
+  `meter_at_execution` (advances `Asset.current_meter` and the plan's
+  `last_performed_meter`, but only forward — never decreased by a
+  backdated entry) and `extends_life_months` (only applied when
+  `work_type="upgrade"`: adds to `Asset.useful_life_months`, reversed
+  symmetrically on update/delete since it's a cumulative additive effect,
+  unlike the never-reverted latest-value fields above). Unifies what used to
+  be two separate things: the old `ExtraordinaryMaintenance` model (ad-hoc
+  repairs) and `MaintenancePlan`'s `log-completion` endpoint (routine
+  preventive execution) — both are gone now, replaced by `/api/work-orders`
+  and `WorkOrdersPage.vue`. A receipt attachment is still deferred (its
+  prerequisites don't exist yet) — see `DECISIONS.md`.
 - **WorkOrderSupplyUsage** — which supplies a work order actually consumed,
   and how much; decrements `Supply.quantity_in_stock` (allowed to go
   negative — see `DECISIONS.md`). Not limited to what the plan suggests via

@@ -57,6 +57,123 @@ def test_create_work_order_preventive_resets_plan_cycle():
     assert entry_after["status"] not in ("overdue", "due_soon")
 
 
+def test_work_order_meter_at_execution_advances_plan_and_asset_meter():
+    asset, plan = _make_asset_and_plan("Car", "Oil change")
+    client.put(
+        f"/api/assets/{asset['id']}",
+        json={"name": "Car", "category": "appliance", "current_meter": 10000, "meter_unit": "km"},
+    )
+
+    client.post(
+        "/api/work-orders",
+        json={
+            "asset_id": asset["id"],
+            "maintenance_plan_id": plan["id"],
+            "work_type": "preventive",
+            "performed_at": "2026-01-01",
+            "description": "Oil changed",
+            "meter_at_execution": 10500,
+        },
+    )
+
+    assert client.get(f"/api/assets/{asset['id']}").json()["current_meter"] == 10500
+    plan_reloaded = client.get("/api/forecast").json()
+    entry = next(f for f in plan_reloaded if f["id"] == plan["id"])
+    assert entry["last_performed_meter"] == 10500
+
+
+def test_work_order_meter_at_execution_never_decreases_asset_meter():
+    asset = client.post(
+        "/api/assets",
+        json={"name": "Car", "current_meter": 10000, "meter_unit": "km"},
+    ).json()
+
+    client.post(
+        "/api/work-orders",
+        json={
+            "asset_id": asset["id"],
+            "work_type": "corrective",
+            "performed_at": "2026-01-01",
+            "description": "Backdated entry with a lower reading",
+            "meter_at_execution": 9000,
+        },
+    )
+
+    assert client.get(f"/api/assets/{asset['id']}").json()["current_meter"] == 10000
+
+
+def test_work_order_upgrade_extends_asset_useful_life_months():
+    asset = client.post(
+        "/api/assets", json={"name": "Water heater", "useful_life_months": 120}
+    ).json()
+
+    work_order = client.post(
+        "/api/work-orders",
+        json={
+            "asset_id": asset["id"],
+            "work_type": "upgrade",
+            "performed_at": "2026-01-01",
+            "description": "New anode rod",
+            "extends_life_months": 24,
+        },
+    ).json()
+
+    assert client.get(f"/api/assets/{asset['id']}").json()["useful_life_months"] == 144
+
+    client.delete(f"/api/work-orders/{work_order['id']}")
+    assert client.get(f"/api/assets/{asset['id']}").json()["useful_life_months"] == 120
+
+
+def test_work_order_extends_life_months_ignored_for_non_upgrade_work_type():
+    asset = client.post(
+        "/api/assets", json={"name": "Water heater", "useful_life_months": 120}
+    ).json()
+
+    client.post(
+        "/api/work-orders",
+        json={
+            "asset_id": asset["id"],
+            "work_type": "corrective",
+            "performed_at": "2026-01-01",
+            "description": "Replaced a valve",
+            "extends_life_months": 24,
+        },
+    )
+
+    assert client.get(f"/api/assets/{asset['id']}").json()["useful_life_months"] == 120
+
+
+def test_updating_work_order_life_extension_reverses_old_and_applies_new():
+    asset = client.post(
+        "/api/assets", json={"name": "Water heater", "useful_life_months": 120}
+    ).json()
+
+    work_order = client.post(
+        "/api/work-orders",
+        json={
+            "asset_id": asset["id"],
+            "work_type": "upgrade",
+            "performed_at": "2026-01-01",
+            "description": "New anode rod",
+            "extends_life_months": 24,
+        },
+    ).json()
+    assert client.get(f"/api/assets/{asset['id']}").json()["useful_life_months"] == 144
+
+    client.put(
+        f"/api/work-orders/{work_order['id']}",
+        json={
+            "asset_id": asset["id"],
+            "work_type": "upgrade",
+            "performed_at": "2026-01-01",
+            "description": "New anode rod, corrected estimate",
+            "extends_life_months": 36,
+        },
+    )
+
+    assert client.get(f"/api/assets/{asset['id']}").json()["useful_life_months"] == 156
+
+
 def test_work_order_without_plan_is_allowed():
     asset = client.post("/api/assets", json={"name": "Car"}).json()
     response = client.post(

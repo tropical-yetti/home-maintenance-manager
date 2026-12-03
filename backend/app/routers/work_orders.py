@@ -35,13 +35,34 @@ def _adjust_stock(supply_id: int, delta: int, db: Session):
         supply.quantity_in_stock += delta
 
 
-def _apply_plan_cycle(work_order: models.WorkOrder, db: Session):
+def _apply_plan_and_meter_effects(work_order: models.WorkOrder, db: Session):
     """Performing a work order against a plan resets that plan's cycle, regardless of
     work_type — a corrective repair or upgrade counts as performing the maintenance too,
-    same as a routine preventive completion, even if done ahead of schedule."""
+    same as a routine preventive completion, even if done ahead of schedule.
+    meter_at_execution (if set) also advances Asset.current_meter, but only forward —
+    it's a real-world reading, never decreased by an earlier-dated entry."""
     if work_order.maintenance_plan_id is not None:
         plan = db.get(models.MaintenancePlan, work_order.maintenance_plan_id)
         plan.last_performed_at = work_order.performed_at
+        if work_order.meter_at_execution is not None:
+            plan.last_performed_meter = work_order.meter_at_execution
+    if work_order.meter_at_execution is not None:
+        asset = db.get(models.Asset, work_order.asset_id)
+        if asset.current_meter is None or work_order.meter_at_execution > asset.current_meter:
+            asset.current_meter = work_order.meter_at_execution
+
+
+def _adjust_life_extension(work_order: models.WorkOrder, db: Session, sign: int):
+    """Only takes effect for work_type="upgrade" work orders with extends_life_months
+    set (PLAN.md §3.4). sign=+1 applies it, sign=-1 reverses it — used symmetrically on
+    create/delete and update (reverse the old value, then reapply the new one), same
+    pattern as _adjust_stock below."""
+    if work_order.work_type != "upgrade" or not work_order.extends_life_months:
+        return
+    asset = db.get(models.Asset, work_order.asset_id)
+    asset.useful_life_months = (
+        asset.useful_life_months or 0
+    ) + sign * work_order.extends_life_months
 
 
 @router.get("", response_model=list[schemas.WorkOrder])
@@ -73,7 +94,8 @@ def create_work_order(payload: schemas.WorkOrderCreate, db: Session = Depends(ge
 
     for usage in work_order.supply_usages:
         _adjust_stock(usage.supply_id, -usage.quantity_used, db)
-    _apply_plan_cycle(work_order, db)
+    _apply_plan_and_meter_effects(work_order, db)
+    _adjust_life_extension(work_order, db, sign=1)
     db.commit()
     db.refresh(work_order)
     return work_order
@@ -101,6 +123,7 @@ def update_work_order(
     # net result of "give back everything, then consume the new amounts" is identical.
     for usage in work_order.supply_usages:
         _adjust_stock(usage.supply_id, usage.quantity_used, db)
+    _adjust_life_extension(work_order, db, sign=-1)
 
     data = payload.model_dump(exclude={"supply_usages"})
     for field, value in data.items():
@@ -114,7 +137,8 @@ def update_work_order(
 
     for usage in work_order.supply_usages:
         _adjust_stock(usage.supply_id, -usage.quantity_used, db)
-    _apply_plan_cycle(work_order, db)
+    _apply_plan_and_meter_effects(work_order, db)
+    _adjust_life_extension(work_order, db, sign=1)
     db.commit()
     db.refresh(work_order)
     return work_order
@@ -127,5 +151,6 @@ def delete_work_order(work_order_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Work order not found")
     for usage in work_order.supply_usages:
         _adjust_stock(usage.supply_id, usage.quantity_used, db)
+    _adjust_life_extension(work_order, db, sign=-1)
     db.delete(work_order)
     db.commit()

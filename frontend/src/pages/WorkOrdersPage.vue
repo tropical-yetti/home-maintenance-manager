@@ -10,8 +10,10 @@ const emptyForm = {
   provider_id: "",
   work_type: "corrective",
   performed_at: "",
+  meter_at_execution: "",
   description: "",
   cost: "",
+  extends_life_months: "",
   notes: "",
 };
 
@@ -79,8 +81,10 @@ async function handleSubmit() {
     provider_id: form.provider_id ? Number(form.provider_id) : null,
     work_type: form.work_type,
     performed_at: form.performed_at,
+    meter_at_execution: form.meter_at_execution === "" ? null : Number(form.meter_at_execution),
     description: form.description,
     cost: form.cost === "" ? "0.00" : form.cost,
+    extends_life_months: form.extends_life_months === "" ? null : Number(form.extends_life_months),
     notes: form.notes || null,
     supply_usages: supplyUsages
       .filter((usage) => usage.supply_id !== "")
@@ -111,8 +115,10 @@ function handleEdit(workOrder) {
   form.provider_id = workOrder.provider_id ? String(workOrder.provider_id) : "";
   form.work_type = workOrder.work_type;
   form.performed_at = workOrder.performed_at;
+  form.meter_at_execution = workOrder.meter_at_execution ?? "";
   form.description = workOrder.description;
   form.cost = workOrder.cost ?? "";
+  form.extends_life_months = workOrder.extends_life_months ?? "";
   form.notes = workOrder.notes || "";
   supplyUsages.splice(0, supplyUsages.length);
   for (const usage of workOrder.supply_usages) {
@@ -194,6 +200,14 @@ function providerName(id) {
             <label>Cost (optional)</label>
             <input type="number" step="0.01" min="0" v-model="form.cost" placeholder="0.00" />
           </div>
+          <div class="field">
+            <label>Meter reading at execution (optional)</label>
+            <input type="number" step="1" min="0" v-model="form.meter_at_execution" />
+          </div>
+          <div v-if="form.work_type === 'upgrade'" class="field">
+            <label>Extends useful life, in months (optional)</label>
+            <input type="number" step="1" min="0" v-model="form.extends_life_months" />
+          </div>
         </div>
         <div class="field" style="margin-bottom: 0.75rem">
           <label>Description *</label>
@@ -250,6 +264,7 @@ function providerName(id) {
               <th>Provider</th>
               <th>Description</th>
               <th>Cost</th>
+              <th>Meter</th>
               <th></th>
             </tr>
           </thead>
@@ -262,6 +277,7 @@ function providerName(id) {
               <td class="muted">{{ providerName(wo.provider_id) }}</td>
               <td>{{ wo.description }}</td>
               <td class="muted">{{ Number(wo.cost).toFixed(2) }}</td>
+              <td class="muted">{{ wo.meter_at_execution ?? "—" }}</td>
               <td class="row-actions">
                 <button @click="handleEdit(wo)">Edit</button>
                 <button class="danger" @click="handleDelete(wo.id)">Delete</button>
