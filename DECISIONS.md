@@ -774,6 +774,61 @@ task list is now done.
   "never hide existing data" edit-mode case) plus a manual read of the
   component.
 
+## 2026-12-03 — `GET /api/budget/summary` (PLAN.md §4.2.A)
+
+First Fase 3 slice — backend-only, same "foundation before UI" order
+already used for `ForecastService` back in Fase 1. The user picked this
+over starting with the TCO/fadiga indicators, which remain independent
+backlog for a later slice.
+
+- **No `FinancialService` module** — same as `ForecastService`, the
+  "service" named in PLAN.md is just a set of functions in
+  `app/routers/budget.py` (`_asset_capex`, `_plan_effective_cost`, plus
+  the query/aggregation in `get_budget_summary`), not a separate class or
+  module layer. This project has never had a `services/` directory; this
+  slice doesn't start one unilaterally.
+- **"Sem estimativa" is a signal, not a silent zero**: an active asset
+  missing `useful_life_months` or any usable value, and an active
+  (time-cadenced) plan with neither `estimated_cost` nor preventive
+  history, are both excluded from their respective sums *and* named in
+  `assets_without_estimate`/`plans_without_estimate` — directly satisfying
+  PLAN.md's completion criterion ("itens sem estimativa devidamente
+  sinalizados"), with names rather than bare counts so a future UI slice
+  doesn't need another endpoint just to say *which* items need attention.
+- **Meter-only plans are excluded from `opex_prev` without being
+  flagged.** A plan with no `interval_months` has no monthly cadence to
+  amortize an estimate against — that's a structural non-applicability,
+  not a data gap, so it doesn't belong in the "sem estimativa" list
+  alongside plans that really are missing data.
+- **`buffer_opex` and `opex_prev` are both scoped to active assets only**,
+  same as `capex_mensal` and the existing `ForecastService` query. PLAN.md's
+  formulas don't spell out an active-only filter for every term, but a
+  retired/sold asset's historical corrective costs don't inform *future*
+  budgeting, and the rest of this app already treats "active" as the
+  implicit scope for anything forward-looking.
+- **Rounding to cents happens once, at response assembly** (`_round`,
+  `ROUND_HALF_UP`), applied to each category's three components and to the
+  three grand totals independently — not by rounding every intermediate
+  per-asset/per-plan contribution before summing, which would compound
+  rounding error across many small items.
+- **Tests use a before/after delta on the aggregate, not an absolute
+  value.** `tests/conftest.py` builds one shared SQLite file for the whole
+  test session (no per-test reset — confirmed by reading it before writing
+  these tests), and this endpoint sums across *all* active assets/plans/
+  work orders regardless of which test created them. Every
+  `test_budget.py` test snapshots the summary immediately before creating
+  its own data and asserts only the *difference*, which is correct
+  regardless of execution order or what other test files have already
+  inserted — the same shared-DB constraint the existing forecast tests
+  work around differently (by looking up a specific item's `id` in a list
+  response, which isn't available here since this endpoint returns one
+  aggregate object, not a list).
+- **No migration needed** — pure read-only aggregation over existing
+  columns, no schema change.
+- **No frontend yet.** The Budget page, the 12-month cash-flow forecast
+  endpoint, and the history endpoint are separate, not-yet-scheduled Fase
+  3 slices.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the

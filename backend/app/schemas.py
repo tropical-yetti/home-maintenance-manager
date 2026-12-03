@@ -248,3 +248,26 @@ class ServiceProvider(ServiceProviderBase):
 
     id: int
     created_at: datetime
+
+
+# ---------- Budget ----------
+
+
+class BudgetCategoryBreakdown(BaseModel):
+    category: str
+    capex_mensal: Decimal
+    opex_prev: Decimal
+    buffer_opex: Decimal
+    total: Decimal
+
+
+class BudgetSummary(BaseModel):
+    capex_mensal: Decimal
+    opex_prev: Decimal
+    buffer_opex: Decimal
+    total: Decimal
+    by_category: list[BudgetCategoryBreakdown]
+    # Names of active assets/plans excluded from an estimate for lack of data (PLAN.md
+    # §4.2.A: "sem estimativa" must be signaled, not silently treated as zero cost).
+    assets_without_estimate: list[str]
+    plans_without_estimate: list[str]
