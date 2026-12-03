@@ -148,7 +148,10 @@ baked in at build time) explicitly instead of relying on the LAN defaults.
 - **Maintenance item** — a recurring maintenance task for an appliance: SKU
   (optional), name, description, interval in months. Covers both
   part-specific tasks ("Filter replacement", SKU `ABC123`, 12 months) and
-  generic tasks with no SKU ("Washing", 6 months).
+  generic tasks with no SKU ("Washing", 6 months). Also tracks an optional
+  estimated cost (labor + parts per occurrence) — the input `PLAN.md`'s
+  `OPEX_prev` budget projection (§4.2.A) needs; not used in any calculation
+  yet.
 - **Supply** — consumable/part catalog (insumos), optionally linked to a
   maintenance item.
 - **Forecast** — computed per maintenance item from `last_performed_at +

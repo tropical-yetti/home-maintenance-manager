@@ -9,6 +9,7 @@ const emptyForm = {
   description: "",
   interval_months: "",
   quantity_in_stock: "",
+  estimated_cost: "",
 };
 
 const items = ref([]);
@@ -52,6 +53,7 @@ async function handleSubmit() {
     description: form.description || null,
     interval_months: Number(form.interval_months),
     quantity_in_stock: form.quantity_in_stock === "" ? null : Number(form.quantity_in_stock),
+    estimated_cost: form.estimated_cost === "" ? null : form.estimated_cost,
   };
   try {
     if (editingId.value) {
@@ -74,6 +76,7 @@ function handleEdit(item) {
   form.description = item.description || "";
   form.interval_months = String(item.interval_months);
   form.quantity_in_stock = item.quantity_in_stock ?? "";
+  form.estimated_cost = item.estimated_cost ?? "";
 }
 
 async function handleDelete(id) {
@@ -132,6 +135,16 @@ function applianceName(id) {
               placeholder="Spare parts on hand"
             />
           </div>
+          <div class="field">
+            <label>Estimated cost (optional)</label>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              v-model="form.estimated_cost"
+              placeholder="Labor + parts, per occurrence"
+            />
+          </div>
         </div>
         <div class="field" style="margin-bottom: 0.75rem">
           <label>Description (optional)</label>
@@ -158,6 +171,7 @@ function applianceName(id) {
               <th>SKU</th>
               <th>Interval</th>
               <th>Stock</th>
+              <th>Est. cost</th>
               <th>Last performed</th>
               <th></th>
             </tr>
@@ -169,6 +183,7 @@ function applianceName(id) {
               <td class="muted">{{ item.sku || "—" }}</td>
               <td>{{ item.interval_months }} mo</td>
               <td class="muted">{{ item.quantity_in_stock ?? "—" }}</td>
+              <td class="muted">{{ item.estimated_cost != null ? Number(item.estimated_cost).toFixed(2) : "—" }}</td>
               <td class="muted">{{ item.last_performed_at || "never" }}</td>
               <td class="row-actions">
                 <button @click="handleEdit(item)">Edit</button>
