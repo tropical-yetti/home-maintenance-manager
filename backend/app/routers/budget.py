@@ -3,7 +3,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from dateutil.relativedelta import relativedelta
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
@@ -109,6 +109,62 @@ def get_budget_summary(db: Session) -> schemas.BudgetSummary:
     )
 
 
+def get_budget_forecast(db: Session, months: int) -> list[schemas.BudgetForecastMonth]:
+    """PLAN.md §4.2.B: projects, month by month, exactly when each active time-cadenced
+    MaintenancePlan will next come due (and recur, within the window) and the expected
+    disbursement in that specific month — so months with a pile-up of due dates stand
+    out, rather than just a smoothed monthly average like opex_prev."""
+    today = date.today()
+    window_start = date(today.year, today.month, 1)
+    window_months = [window_start + relativedelta(months=i) for i in range(months)]
+    horizon_end = window_months[-1] + relativedelta(months=1) - relativedelta(days=1)
+
+    buckets: dict[date, list[schemas.BudgetForecastPlanDue]] = {m: [] for m in window_months}
+
+    active_plans = (
+        db.query(models.MaintenancePlan)
+        .join(models.Asset)
+        .filter(models.Asset.status == "active")
+        .all()
+    )
+    for plan in active_plans:
+        # next_due_at is already None for a meter-only plan (no interval_months) or one
+        # that's never been performed — same exclusions as opex_prev, neither has a
+        # calendar cadence to project from yet.
+        if plan.next_due_at is None:
+            continue
+        effective_cost, has_estimate = _plan_effective_cost(plan)
+        # An overdue plan's single upcoming disbursement lands in the current month,
+        # not one entry per missed interval — performing it once resets the cycle.
+        occurrence = max(plan.next_due_at, today)
+        while occurrence <= horizon_end:
+            bucket = date(occurrence.year, occurrence.month, 1)
+            buckets[bucket].append(
+                schemas.BudgetForecastPlanDue(
+                    maintenance_plan_id=plan.id,
+                    plan_name=plan.name,
+                    asset_name=plan.asset.name,
+                    expected_cost=_round(effective_cost),
+                    has_estimate=has_estimate,
+                )
+            )
+            occurrence = occurrence + relativedelta(months=plan.interval_months)
+
+    return [
+        schemas.BudgetForecastMonth(
+            month=month.strftime("%Y-%m"),
+            total=_round(sum((due.expected_cost for due in buckets[month]), Decimal("0"))),
+            due=buckets[month],
+        )
+        for month in window_months
+    ]
+
+
 @router.get("/summary", response_model=schemas.BudgetSummary)
 def read_budget_summary(db: Session = Depends(get_db)):
     return get_budget_summary(db)
+
+
+@router.get("/forecast", response_model=list[schemas.BudgetForecastMonth])
+def read_budget_forecast(months: int = Query(12, ge=1, le=60), db: Session = Depends(get_db)):
+    return get_budget_forecast(db, months)

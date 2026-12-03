@@ -278,3 +278,21 @@ class BudgetSummary(BaseModel):
     # §4.2.A: "sem estimativa" must be signaled, not silently treated as zero cost).
     assets_without_estimate: list[str]
     plans_without_estimate: list[str]
+
+
+class BudgetForecastPlanDue(BaseModel):
+    maintenance_plan_id: int
+    plan_name: str
+    asset_name: str
+    expected_cost: Decimal
+    # False means expected_cost fell back to 0.00 for lack of an estimate (same
+    # three-tier fallback as BudgetSummary.opex_prev) — flagged per-occurrence here
+    # rather than in a separate names list, since each occurrence already names its
+    # own plan.
+    has_estimate: bool
+
+
+class BudgetForecastMonth(BaseModel):
+    month: str  # "YYYY-MM"
+    total: Decimal
+    due: list[BudgetForecastPlanDue]
