@@ -6,7 +6,7 @@ vi.mock("../src/api/client.js", () => ({
 }));
 
 import { api } from "../src/api/client.js";
-import MaintenanceItemsPage from "../src/pages/MaintenanceItemsPage.vue";
+import MaintenancePlansPage from "../src/pages/MaintenancePlansPage.vue";
 
 const asset = { id: 1, name: "Washing Machine" };
 
@@ -31,14 +31,14 @@ function formInputs(wrapper) {
 
 async function mountWithData(items = [], assets = [asset]) {
   api.get.mockImplementation((path) =>
-    Promise.resolve(path === "/maintenance-items" ? items : assets)
+    Promise.resolve(path === "/maintenance-plans" ? items : assets)
   );
-  const wrapper = mount(MaintenanceItemsPage);
+  const wrapper = mount(MaintenancePlansPage);
   await flushPromises();
   return wrapper;
 }
 
-describe("MaintenanceItemsPage", () => {
+describe("MaintenancePlansPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.confirm = vi.fn(() => true);
@@ -47,7 +47,7 @@ describe("MaintenanceItemsPage", () => {
   it("shows an empty state when there are no items", async () => {
     const wrapper = await mountWithData([]);
 
-    expect(wrapper.text()).toContain("No maintenance items yet.");
+    expect(wrapper.text()).toContain("No maintenance plans yet.");
   });
 
   it("lists items, resolving the asset name and falling back for missing fields", async () => {
@@ -75,7 +75,7 @@ describe("MaintenanceItemsPage", () => {
     await wrapper.find("form").trigger("submit.prevent");
     await flushPromises();
 
-    expect(api.post).toHaveBeenCalledWith("/maintenance-items", {
+    expect(api.post).toHaveBeenCalledWith("/maintenance-plans", {
       asset_id: 1,
       sku: null,
       name: "Filter cleaning",
@@ -98,7 +98,7 @@ describe("MaintenanceItemsPage", () => {
     await wrapper.find("form").trigger("submit.prevent");
     await flushPromises();
 
-    expect(api.post).toHaveBeenCalledWith("/maintenance-items", {
+    expect(api.post).toHaveBeenCalledWith("/maintenance-plans", {
       asset_id: 1,
       sku: null,
       name: "Filter cleaning",
@@ -143,7 +143,7 @@ describe("MaintenanceItemsPage", () => {
     await wrapper.find("form").trigger("submit.prevent");
     await flushPromises();
 
-    expect(api.put).toHaveBeenCalledWith("/maintenance-items/1", {
+    expect(api.put).toHaveBeenCalledWith("/maintenance-plans/1", {
       asset_id: 1,
       sku: "FLT-01",
       name: "Filter cleaning",
@@ -162,7 +162,7 @@ describe("MaintenanceItemsPage", () => {
     await deleteButton.trigger("click");
     await flushPromises();
 
-    expect(api.del).toHaveBeenCalledWith("/maintenance-items/1");
+    expect(api.del).toHaveBeenCalledWith("/maintenance-plans/1");
   });
 
   it("shows an error banner when the create request fails", async () => {

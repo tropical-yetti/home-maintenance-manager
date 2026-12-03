@@ -21,28 +21,28 @@ def _status(next_due_at: date | None, today: date) -> str:
     return "ok"
 
 
-@router.get("", response_model=list[schemas.MaintenanceItemForecast])
+@router.get("", response_model=list[schemas.MaintenancePlanForecast])
 def get_forecast(db: Session = Depends(get_db)):
-    """Maintenance forecast for every maintenance item, used to power due/overdue notifications."""
+    """Maintenance forecast for every maintenance plan, used to power due/overdue notifications."""
     today = date.today()
-    items = db.query(models.MaintenanceItem).all()
+    plans = db.query(models.MaintenancePlan).all()
 
     order = {"overdue": 0, "due_soon": 1, "unscheduled": 2, "ok": 3}
     results = []
-    for item in items:
+    for plan in plans:
         results.append(
-            schemas.MaintenanceItemForecast(
-                id=item.id,
-                asset_id=item.asset_id,
-                asset_name=item.asset.name,
-                sku=item.sku,
-                name=item.name,
-                description=item.description,
-                interval_months=item.interval_months,
-                last_performed_at=item.last_performed_at,
-                created_at=item.created_at,
-                next_due_at=item.next_due_at,
-                status=_status(item.next_due_at, today),
+            schemas.MaintenancePlanForecast(
+                id=plan.id,
+                asset_id=plan.asset_id,
+                asset_name=plan.asset.name,
+                sku=plan.sku,
+                name=plan.name,
+                description=plan.description,
+                interval_months=plan.interval_months,
+                last_performed_at=plan.last_performed_at,
+                created_at=plan.created_at,
+                next_due_at=plan.next_due_at,
+                status=_status(plan.next_due_at, today),
             )
         )
 

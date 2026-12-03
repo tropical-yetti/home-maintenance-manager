@@ -292,6 +292,47 @@ yet:
   shows category/status/location — full sub-asset listings are `PLAN.md`
   Fase 2's "Asset Almanac" timeline, not this slice.
 
+## 2026-12-02 — `MaintenanceItem` renamed to `MaintenancePlan`, fields deliberately *not* added yet
+
+Fifth slice of `PLAN.md`'s Fase 1. Mechanical rename only this time, unlike
+the `Asset` slice: table/model/schema/routes
+(`/api/maintenance-items` → `/api/maintenance-plans`) and frontend
+(`MaintenanceItemsPage.vue` → `MaintenancePlansPage.vue`), with no new
+columns. Migration is a single `op.rename_table` call — no column changes
+means no `batch_alter_table` needed at all. Verified the same way as the
+`Asset` rename: `PRAGMA foreign_key_list` on `supplies` and
+`extraordinary_maintenances` after the upgrade confirms both FKs retargeted
+to `maintenance_plans` automatically, and `alembic check` confirms zero
+drift from the models.
+
+Deliberately *not* renamed in this slice, and not planned to be — both are
+short-lived names already scheduled for removal by a future slice, so
+renaming them now would just be thrown away:
+
+- **`Supply.maintenance_item_id`** keeps its name (still pointing at the
+  renamed `maintenance_plans` table). `PLAN.md` §3.5 removes this column
+  outright in favor of the `MaintenancePlanSupply` join table — the very
+  next slice this enables.
+- **`ExtraordinaryMaintenance.replaced_maintenance_item_id`** keeps its name
+  too. The whole `ExtraordinaryMaintenance` model, this field included, gets
+  absorbed into `WorkOrder.maintenance_plan_id` once `WorkOrder` lands.
+
+Also *not* added this slice, despite `PLAN.md` §3.3 listing them for
+`MaintenancePlan` — none of them pass the plan's own cutoff rule yet on
+their own:
+
+- **`plan_type`** (`preventive`/`inspection`) — nothing in the UI or
+  forecast logic would behave differently based on it yet; same "plumbing
+  with no visible use" reasoning already applied to `Asset.category` before
+  `Asset` existed to use it.
+- **`interval_meter` / `last_performed_meter`** — meaningless until
+  `Asset.current_meter` and `WorkOrder` exist to ever update them; adding
+  the columns now would be inert.
+- **`interval_months` staying required** (not made nullable) — `PLAN.md`
+  marks it nullable because `interval_meter` can be the sole trigger
+  instead, but since `interval_meter` isn't landing in this slice, there's
+  no case yet where it should be null.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the
@@ -305,8 +346,9 @@ yet:
   while `npm run dev` is actively running. Revisit if upgrading Vite
   becomes necessary for another reason.
 - **`Supply.quantity_in_stock`** is still manual-only bookkeeping — performing
-  the `MaintenanceItem` a `Supply` is linked to (via `maintenance_item_id`)
-  does not decrement the supply's own stock. (`MaintenanceItem.quantity_in_stock`
-  *is* now auto-decremented — see 2026-12-02 below.) Not yet decided whether
-  to extend the same auto-decrement to linked supplies, add a low-stock
-  alert instead, or leave it as-is.
+  the `MaintenancePlan` a `Supply` is linked to (via `maintenance_item_id`,
+  renamed from `MaintenanceItem` on 2026-12-02, see below) does not decrement
+  the supply's own stock. (`MaintenancePlan.quantity_in_stock` *is* now
+  auto-decremented.) Not yet decided whether to extend the same
+  auto-decrement to linked supplies, add a low-stock alert instead, or leave
+  it as-is.

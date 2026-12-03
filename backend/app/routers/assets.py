@@ -14,7 +14,7 @@ from ..storage import (
     manual_path,
     save_manual,
 )
-from .maintenance_items import detach_dangling_references
+from .maintenance_plans import detach_dangling_references
 
 router = APIRouter(prefix="/api/assets", tags=["assets"])
 
@@ -80,8 +80,8 @@ def delete_asset(asset_id: int, db: Session = Depends(get_db)):
     # cascade="all, delete-orphan"), but a Supply or another asset's
     # ExtraordinaryMaintenance can still reference one of those items — detach those
     # references first so the cascade doesn't fail under PRAGMA foreign_keys=ON.
-    for item in asset.maintenance_items:
-        detach_dangling_references(item.id, db)
+    for plan in asset.maintenance_plans:
+        detach_dangling_references(plan.id, db)
     if asset.instruction_manual_filename:
         delete_manual(asset.instruction_manual_filename)
     if asset.service_manual_filename:

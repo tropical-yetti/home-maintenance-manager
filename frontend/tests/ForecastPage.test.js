@@ -133,7 +133,7 @@ describe("ForecastPage", () => {
     await firstRow.find("button.primary").trigger("click");
     await flushPromises();
 
-    expect(api.post).toHaveBeenCalledWith("/maintenance-items/1/log-completion", {
+    expect(api.post).toHaveBeenCalledWith("/maintenance-plans/1/log-completion", {
       performed_at: "2026-01-15",
     });
     expect(mockLoadForecast).toHaveBeenCalled();

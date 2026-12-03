@@ -7,7 +7,7 @@ const FORECAST_POLL_MS = 5 * 60 * 1000;
 const navItems = [
   { to: "/", label: "Forecast" },
   { to: "/assets", label: "Assets" },
-  { to: "/maintenance-items", label: "Maintenance Items" },
+  { to: "/maintenance-plans", label: "Maintenance Plans" },
   { to: "/supplies", label: "Supplies" },
   { to: "/extraordinary-maintenances", label: "Extraordinary Maintenances" },
 ];

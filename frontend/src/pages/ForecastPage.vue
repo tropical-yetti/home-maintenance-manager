@@ -50,7 +50,7 @@ function handleDateChange(itemId, event) {
 async function handleLogCompletion(itemId) {
   error.value = null;
   try {
-    await api.post(`/maintenance-items/${itemId}/log-completion`, {
+    await api.post(`/maintenance-plans/${itemId}/log-completion`, {
       performed_at: dateFor(itemId),
     });
     loadForecast();

@@ -3,7 +3,7 @@
 ## App (skeleton)
 
 A minimal full-stack app for tracking assets (appliances, vehicles, and
-other property), their recurring maintenance items, supplies, maintenance
+other property), their recurring maintenance plans, supplies, maintenance
 forecasts, and extraordinary (unscheduled) maintenance events.
 
 - `backend/` — FastAPI + SQLAlchemy + SQLite
@@ -153,21 +153,29 @@ baked in at build time) explicitly instead of relying on the LAN defaults.
   evolution of what used to be a dedicated `Appliance` model — renamed and
   generalized per `PLAN.md`, in place everywhere now (`/api/assets`,
   `AssetsPage.vue`, `asset_id` on the entities below).
-- **Maintenance item** — a recurring maintenance task for an asset: SKU
+- **Maintenance plan** — a recurring maintenance task for an asset: SKU
   (optional), name, description, interval in months. Covers both
   part-specific tasks ("Filter replacement", SKU `ABC123`, 12 months) and
   generic tasks with no SKU ("Washing", 6 months). Also tracks an optional
   estimated cost (labor + parts per occurrence) — the input `PLAN.md`'s
   `OPEX_prev` budget projection (§4.2.A) needs; not used in any calculation
-  yet.
+  yet. This is the evolution of what used to be a dedicated `MaintenanceItem`
+  model — renamed per `PLAN.md` (`/api/maintenance-plans`,
+  `MaintenancePlansPage.vue`), the same way `Appliance` became `Asset`.
+  `plan_type`/`interval_meter`/`last_performed_meter` from `PLAN.md` §3.3
+  aren't added yet — see `DECISIONS.md` for why.
 - **Supply** — consumable/part catalog (insumos), optionally linked to a
-  maintenance item.
-- **Forecast** — computed per maintenance item from `last_performed_at +
+  maintenance plan (`maintenance_item_id` — still named after the old model;
+  deliberately not renamed since it's replaced outright by the
+  `MaintenancePlanSupply` join table in a future slice).
+- **Forecast** — computed per maintenance plan from `last_performed_at +
   interval_months`; the Forecast page flags items as overdue / due soon / ok
   / unscheduled (this is the "notify about preventive maintenance" surface —
   currently an in-app dashboard, no email/push yet).
 - **Extraordinary maintenance** — unscheduled maintenance event tied to an
-  asset, optionally referencing a maintenance item it replaced.
+  asset, optionally referencing a maintenance plan it replaced
+  (`replaced_maintenance_item_id` — same deliberate non-rename as above,
+  pending `WorkOrder`).
 - **Location** — a room/area of the property (optionally nested, e.g.
   "Backyard" > "Shed"). `Asset.location_id` references it; still no
   dedicated UI for managing locations themselves (API only — picking an
