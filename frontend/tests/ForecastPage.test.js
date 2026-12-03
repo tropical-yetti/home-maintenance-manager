@@ -20,7 +20,7 @@ function sampleForecast() {
   return [
     {
       id: 1,
-      appliance_name: "Washing Machine",
+      asset_name: "Washing Machine",
       name: "Filter cleaning",
       interval_months: 6,
       last_performed_at: "2024-01-01",
@@ -29,7 +29,7 @@ function sampleForecast() {
     },
     {
       id: 2,
-      appliance_name: "Air Conditioner",
+      asset_name: "Air Conditioner",
       name: "Filter replacement",
       interval_months: 3,
       last_performed_at: null,
@@ -38,7 +38,7 @@ function sampleForecast() {
     },
     {
       id: 3,
-      appliance_name: "Fridge",
+      asset_name: "Fridge",
       name: "Coil cleaning",
       interval_months: 12,
       last_performed_at: "2024-06-01",
@@ -92,9 +92,9 @@ describe("ForecastPage", () => {
     expect(wrapper.text()).not.toContain("maintenance item(s) overdue");
   });
 
-  it("sorts by appliance name ascending then descending on repeated header clicks", async () => {
+  it("sorts by asset name ascending then descending on repeated header clicks", async () => {
     const wrapper = mount(ForecastPage);
-    const header = findSortHeader(wrapper, "Appliance");
+    const header = findSortHeader(wrapper, "Asset");
 
     await header.trigger("click");
     expect(wrapper.findAll("tbody tr td:first-child").map((td) => td.text())).toEqual([

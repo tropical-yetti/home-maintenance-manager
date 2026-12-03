@@ -8,16 +8,16 @@ from app.main import app
 client = TestClient(app)
 
 
-def test_appliance_without_brand_model():
-    response = client.post("/api/appliances", json={"name": "Rug"})
+def test_asset_without_brand_model():
+    response = client.post("/api/assets", json={"name": "Rug"})
     assert response.status_code == 201
     body = response.json()
     assert body["brand"] is None
     assert body["model"] is None
 
 
-def test_appliance_without_financial_fields_defaults_to_none():
-    response = client.post("/api/appliances", json={"name": "Rug"})
+def test_asset_without_financial_fields_defaults_to_none():
+    response = client.post("/api/assets", json={"name": "Rug"})
     assert response.status_code == 201
     body = response.json()
     assert body["purchase_value"] is None
@@ -25,9 +25,9 @@ def test_appliance_without_financial_fields_defaults_to_none():
     assert body["useful_life_years"] is None
 
 
-def test_appliance_financial_fields_round_trip():
+def test_asset_financial_fields_round_trip():
     response = client.post(
-        "/api/appliances",
+        "/api/assets",
         json={
             "name": "Refrigerator",
             "brand": "Brastemp",
@@ -43,7 +43,7 @@ def test_appliance_financial_fields_round_trip():
     assert body["useful_life_years"] == 10
 
     updated = client.put(
-        f"/api/appliances/{body['id']}",
+        f"/api/assets/{body['id']}",
         json={
             "name": "Refrigerator",
             "brand": "Brastemp",
@@ -56,8 +56,8 @@ def test_appliance_financial_fields_round_trip():
     assert updated["useful_life_years"] == 12
 
 
-def test_appliance_residual_value_defaults_to_zero_and_capex_fields_are_optional():
-    response = client.post("/api/appliances", json={"name": "Rug"})
+def test_asset_residual_value_defaults_to_zero_and_capex_fields_are_optional():
+    response = client.post("/api/assets", json={"name": "Rug"})
     assert response.status_code == 201
     body = response.json()
     assert body["residual_value"] == "0.00"
@@ -65,9 +65,9 @@ def test_appliance_residual_value_defaults_to_zero_and_capex_fields_are_optional
     assert body["replacement_value"] is None
 
 
-def test_appliance_capex_fields_round_trip():
+def test_asset_capex_fields_round_trip():
     response = client.post(
-        "/api/appliances",
+        "/api/assets",
         json={
             "name": "Water heater",
             "warranty_expiry_date": "2027-06-01",
@@ -82,7 +82,7 @@ def test_appliance_capex_fields_round_trip():
     assert body["residual_value"] == "50.00"
 
     updated = client.put(
-        f"/api/appliances/{body['id']}",
+        f"/api/assets/{body['id']}",
         json={
             "name": "Water heater",
             "warranty_expiry_date": "2027-06-01",
@@ -93,16 +93,88 @@ def test_appliance_capex_fields_round_trip():
     assert updated["replacement_value"] == "1350.00"
 
 
+def test_asset_category_and_status_default():
+    response = client.post("/api/assets", json={"name": "Rug"})
+    assert response.status_code == 201
+    body = response.json()
+    assert body["category"] == "appliance"
+    assert body["status"] == "active"
+    assert body["parent_id"] is None
+    assert body["location_id"] is None
+
+
+def test_asset_category_and_status_round_trip():
+    response = client.post(
+        "/api/assets", json={"name": "Family car", "category": "vehicle", "status": "in_maintenance"}
+    )
+    assert response.status_code == 201
+    body = response.json()
+    assert body["category"] == "vehicle"
+    assert body["status"] == "in_maintenance"
+
+    updated = client.put(
+        f"/api/assets/{body['id']}",
+        json={"name": "Family car", "category": "vehicle", "status": "retired"},
+    ).json()
+    assert updated["status"] == "retired"
+
+
+def test_asset_location_id_round_trip_and_missing_location_rejected():
+    location = client.post("/api/locations", json={"name": "Garage"}).json()
+
+    response = client.post(
+        "/api/assets", json={"name": "Lawnmower", "location_id": location["id"]}
+    )
+    assert response.status_code == 201
+    assert response.json()["location_id"] == location["id"]
+
+    missing = client.post("/api/assets", json={"name": "Lawnmower", "location_id": 999999})
+    assert missing.status_code == 404
+
+
+def test_asset_parent_id_round_trip_rejects_self_and_missing_parent():
+    car = client.post("/api/assets", json={"name": "Car", "category": "vehicle"}).json()
+
+    tires = client.post(
+        "/api/assets", json={"name": "Tire set", "category": "other", "parent_id": car["id"]}
+    )
+    assert tires.status_code == 201
+    assert tires.json()["parent_id"] == car["id"]
+
+    self_parent = client.put(
+        f"/api/assets/{car['id']}",
+        json={"name": "Car", "category": "vehicle", "parent_id": car["id"]},
+    )
+    assert self_parent.status_code == 400
+
+    missing_parent = client.post(
+        "/api/assets", json={"name": "Orphan", "parent_id": 999999}
+    )
+    assert missing_parent.status_code == 404
+
+
+def test_deleting_parent_asset_detaches_children():
+    car = client.post("/api/assets", json={"name": "Car", "category": "vehicle"}).json()
+    tires = client.post(
+        "/api/assets", json={"name": "Tire set", "parent_id": car["id"]}
+    ).json()
+
+    client.delete(f"/api/assets/{car['id']}")
+
+    refreshed = client.get(f"/api/assets/{tires['id']}").json()
+    assert refreshed["parent_id"] is None
+
+
 def test_maintenance_item_forecast_and_completion():
-    appliance = client.post(
-        "/api/appliances",
+    asset = client.post(
+        "/api/assets",
         json={"name": "Vacuum cleaner", "brand": "WAP", "model": "Power Speed 2000"},
     ).json()
 
     item = client.post(
         "/api/maintenance-items",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "sku": None,
             "name": "Cleaning",
             "description": None,
@@ -129,12 +201,12 @@ def test_maintenance_item_forecast_and_completion():
 
 
 def test_maintenance_item_stock_quantity():
-    appliance = client.post("/api/appliances", json={"name": "Water filter system"}).json()
+    asset = client.post("/api/assets", json={"name": "Water filter system"}).json()
 
     item = client.post(
         "/api/maintenance-items",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "sku": "FILTER-01",
             "name": "Filter replacement",
             "description": None,
@@ -147,7 +219,7 @@ def test_maintenance_item_stock_quantity():
     updated = client.put(
         f"/api/maintenance-items/{item['id']}",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "sku": "FILTER-01",
             "name": "Filter replacement",
             "description": None,
@@ -159,12 +231,12 @@ def test_maintenance_item_stock_quantity():
 
 
 def test_maintenance_item_estimated_cost_defaults_to_none_and_rounds_trips():
-    appliance = client.post("/api/appliances", json={"name": "Water filter system"}).json()
+    asset = client.post("/api/assets", json={"name": "Water filter system"}).json()
 
     item = client.post(
         "/api/maintenance-items",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "sku": "FILTER-01",
             "name": "Filter replacement",
             "description": None,
@@ -176,7 +248,7 @@ def test_maintenance_item_estimated_cost_defaults_to_none_and_rounds_trips():
     created = client.post(
         "/api/maintenance-items",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "sku": "FILTER-02",
             "name": "Membrane replacement",
             "description": None,
@@ -189,7 +261,7 @@ def test_maintenance_item_estimated_cost_defaults_to_none_and_rounds_trips():
     updated = client.put(
         f"/api/maintenance-items/{created['id']}",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "sku": "FILTER-02",
             "name": "Membrane replacement",
             "description": None,
@@ -201,11 +273,11 @@ def test_maintenance_item_estimated_cost_defaults_to_none_and_rounds_trips():
 
 
 def test_log_completion_decrements_stock():
-    appliance = client.post("/api/appliances", json={"name": "Water filter system"}).json()
+    asset = client.post("/api/assets", json={"name": "Water filter system"}).json()
     item = client.post(
         "/api/maintenance-items",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "sku": "FILTER-01",
             "name": "Filter replacement",
             "description": None,
@@ -223,11 +295,11 @@ def test_log_completion_decrements_stock():
 
 
 def test_log_completion_does_not_touch_untracked_stock():
-    appliance = client.post("/api/appliances", json={"name": "Rug"}).json()
+    asset = client.post("/api/assets", json={"name": "Rug"}).json()
     item = client.post(
         "/api/maintenance-items",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "sku": None,
             "name": "Washing",
             "description": None,
@@ -245,11 +317,11 @@ def test_log_completion_does_not_touch_untracked_stock():
 
 
 def test_log_completion_allows_stock_to_go_negative():
-    appliance = client.post("/api/appliances", json={"name": "Dryer"}).json()
+    asset = client.post("/api/assets", json={"name": "Dryer"}).json()
     item = client.post(
         "/api/maintenance-items",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "sku": "BELT-01",
             "name": "Belt replacement",
             "description": None,
@@ -268,13 +340,13 @@ def test_log_completion_allows_stock_to_go_negative():
 
 
 def test_forecast_due_soon_window_is_15_days():
-    appliance = client.post("/api/appliances", json={"name": "Water heater"}).json()
+    asset = client.post("/api/assets", json={"name": "Water heater"}).json()
 
     def make_item(name, days_until_due):
         item = client.post(
             "/api/maintenance-items",
             json={
-                "appliance_id": appliance["id"],
+                "asset_id": asset["id"],
                 "sku": None,
                 "name": name,
                 "description": None,
@@ -300,11 +372,11 @@ def test_forecast_due_soon_window_is_15_days():
 
 
 def test_extraordinary_maintenance_with_replaced_item():
-    appliance = client.post("/api/appliances", json={"name": "Robot vacuum"}).json()
+    asset = client.post("/api/assets", json={"name": "Robot vacuum"}).json()
     item = client.post(
         "/api/maintenance-items",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "sku": "BRUSH-01",
             "name": "Brush replacement",
             "description": None,
@@ -315,7 +387,7 @@ def test_extraordinary_maintenance_with_replaced_item():
     entry = client.post(
         "/api/extraordinary-maintenances",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "performed_at": "2026-08-10",
             "description": "Brush belt snapped",
             "replaced_maintenance_item_id": item["id"],
@@ -327,11 +399,11 @@ def test_extraordinary_maintenance_with_replaced_item():
 
 
 def test_extraordinary_maintenance_resets_replaced_item_cycle():
-    appliance = client.post("/api/appliances", json={"name": "Dishwasher"}).json()
+    asset = client.post("/api/assets", json={"name": "Dishwasher"}).json()
     item = client.post(
         "/api/maintenance-items",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "sku": "PUMP-01",
             "name": "Drain pump replacement",
             "description": None,
@@ -351,7 +423,7 @@ def test_extraordinary_maintenance_resets_replaced_item_cycle():
     response = client.post(
         "/api/extraordinary-maintenances",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "performed_at": today,
             "description": "Pump failed early, replaced ahead of schedule",
             "replaced_maintenance_item_id": item["id"],
@@ -368,11 +440,11 @@ def test_extraordinary_maintenance_resets_replaced_item_cycle():
 
 
 def test_extraordinary_maintenance_consumes_stock():
-    appliance = client.post("/api/appliances", json={"name": "Robot vacuum"}).json()
+    asset = client.post("/api/assets", json={"name": "Robot vacuum"}).json()
     item = client.post(
         "/api/maintenance-items",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "sku": "BRUSH-01",
             "name": "Brush replacement",
             "description": None,
@@ -384,7 +456,7 @@ def test_extraordinary_maintenance_consumes_stock():
     client.post(
         "/api/extraordinary-maintenances",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "performed_at": "2026-08-10",
             "description": "Brush belt snapped",
             "replaced_maintenance_item_id": item["id"],
@@ -397,11 +469,11 @@ def test_extraordinary_maintenance_consumes_stock():
 
 
 def test_extraordinary_maintenance_allows_stock_to_go_negative():
-    appliance = client.post("/api/appliances", json={"name": "Robot vacuum"}).json()
+    asset = client.post("/api/assets", json={"name": "Robot vacuum"}).json()
     item = client.post(
         "/api/maintenance-items",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "sku": "BRUSH-01",
             "name": "Brush replacement",
             "description": None,
@@ -413,7 +485,7 @@ def test_extraordinary_maintenance_allows_stock_to_go_negative():
     response = client.post(
         "/api/extraordinary-maintenances",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "performed_at": "2026-08-10",
             "description": "Brush belt snapped, bought a replacement specifically for this",
             "replaced_maintenance_item_id": item["id"],
@@ -427,11 +499,11 @@ def test_extraordinary_maintenance_allows_stock_to_go_negative():
 
 
 def test_editing_extraordinary_maintenance_without_changing_replaced_item_does_not_double_consume():
-    appliance = client.post("/api/appliances", json={"name": "Robot vacuum"}).json()
+    asset = client.post("/api/assets", json={"name": "Robot vacuum"}).json()
     item = client.post(
         "/api/maintenance-items",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "sku": "BRUSH-01",
             "name": "Brush replacement",
             "description": None,
@@ -443,7 +515,7 @@ def test_editing_extraordinary_maintenance_without_changing_replaced_item_does_n
     entry = client.post(
         "/api/extraordinary-maintenances",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "performed_at": "2026-08-10",
             "description": "Brush belt snapped",
             "replaced_maintenance_item_id": item["id"],
@@ -455,7 +527,7 @@ def test_editing_extraordinary_maintenance_without_changing_replaced_item_does_n
     client.put(
         f"/api/extraordinary-maintenances/{entry['id']}",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "performed_at": "2026-08-10",
             "description": "Brush belt snapped (typo fixed)",
             "replaced_maintenance_item_id": item["id"],
@@ -467,11 +539,11 @@ def test_editing_extraordinary_maintenance_without_changing_replaced_item_does_n
 
 
 def test_changing_replaced_item_on_update_returns_old_stock_and_consumes_new():
-    appliance = client.post("/api/appliances", json={"name": "Robot vacuum"}).json()
+    asset = client.post("/api/assets", json={"name": "Robot vacuum"}).json()
     item_a = client.post(
         "/api/maintenance-items",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "sku": "BRUSH-01",
             "name": "Brush replacement",
             "description": None,
@@ -482,7 +554,7 @@ def test_changing_replaced_item_on_update_returns_old_stock_and_consumes_new():
     item_b = client.post(
         "/api/maintenance-items",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "sku": "FILTER-01",
             "name": "Filter replacement",
             "description": None,
@@ -494,7 +566,7 @@ def test_changing_replaced_item_on_update_returns_old_stock_and_consumes_new():
     entry = client.post(
         "/api/extraordinary-maintenances",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "performed_at": "2026-08-10",
             "description": "Brush belt snapped",
             "replaced_maintenance_item_id": item_a["id"],
@@ -506,7 +578,7 @@ def test_changing_replaced_item_on_update_returns_old_stock_and_consumes_new():
     client.put(
         f"/api/extraordinary-maintenances/{entry['id']}",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "performed_at": "2026-08-10",
             "description": "Actually it was the filter that failed",
             "replaced_maintenance_item_id": item_b["id"],
@@ -519,11 +591,11 @@ def test_changing_replaced_item_on_update_returns_old_stock_and_consumes_new():
 
 
 def test_clearing_replaced_item_on_update_returns_stock():
-    appliance = client.post("/api/appliances", json={"name": "Robot vacuum"}).json()
+    asset = client.post("/api/assets", json={"name": "Robot vacuum"}).json()
     item = client.post(
         "/api/maintenance-items",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "sku": "BRUSH-01",
             "name": "Brush replacement",
             "description": None,
@@ -535,7 +607,7 @@ def test_clearing_replaced_item_on_update_returns_stock():
     entry = client.post(
         "/api/extraordinary-maintenances",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "performed_at": "2026-08-10",
             "description": "Brush belt snapped",
             "replaced_maintenance_item_id": item["id"],
@@ -547,7 +619,7 @@ def test_clearing_replaced_item_on_update_returns_stock():
     client.put(
         f"/api/extraordinary-maintenances/{entry['id']}",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "performed_at": "2026-08-10",
             "description": "Turned out unrelated to the brush",
             "replaced_maintenance_item_id": None,
@@ -559,11 +631,11 @@ def test_clearing_replaced_item_on_update_returns_stock():
 
 
 def test_deleting_extraordinary_maintenance_returns_stock():
-    appliance = client.post("/api/appliances", json={"name": "Robot vacuum"}).json()
+    asset = client.post("/api/assets", json={"name": "Robot vacuum"}).json()
     item = client.post(
         "/api/maintenance-items",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "sku": "BRUSH-01",
             "name": "Brush replacement",
             "description": None,
@@ -575,7 +647,7 @@ def test_deleting_extraordinary_maintenance_returns_stock():
     entry = client.post(
         "/api/extraordinary-maintenances",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "performed_at": "2026-08-10",
             "description": "Brush belt snapped",
             "replaced_maintenance_item_id": item["id"],
@@ -599,11 +671,11 @@ def test_sqlite_foreign_keys_pragma_is_enabled():
 
 
 def test_deleting_maintenance_item_detaches_linked_supply_instead_of_erroring():
-    appliance = client.post("/api/appliances", json={"name": "Water heater"}).json()
+    asset = client.post("/api/assets", json={"name": "Water heater"}).json()
     item = client.post(
         "/api/maintenance-items",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "sku": None,
             "name": "Anode rod replacement",
             "description": None,
@@ -629,11 +701,11 @@ def test_deleting_maintenance_item_detaches_linked_supply_instead_of_erroring():
 
 
 def test_deleting_maintenance_item_detaches_extraordinary_maintenance_reference():
-    appliance = client.post("/api/appliances", json={"name": "Dishwasher"}).json()
+    asset = client.post("/api/assets", json={"name": "Dishwasher"}).json()
     item = client.post(
         "/api/maintenance-items",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "sku": None,
             "name": "Seal replacement",
             "description": None,
@@ -643,7 +715,7 @@ def test_deleting_maintenance_item_detaches_extraordinary_maintenance_reference(
     entry = client.post(
         "/api/extraordinary-maintenances",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "performed_at": "2026-08-10",
             "description": "Seal failed early",
             "replaced_maintenance_item_id": item["id"],
@@ -659,12 +731,12 @@ def test_deleting_maintenance_item_detaches_extraordinary_maintenance_reference(
     assert reloaded_entry["replaced_maintenance_item_id"] is None
 
 
-def test_deleting_appliance_detaches_linked_supply_instead_of_erroring():
-    appliance = client.post("/api/appliances", json={"name": "Air conditioner"}).json()
+def test_deleting_asset_detaches_linked_supply_instead_of_erroring():
+    asset = client.post("/api/assets", json={"name": "Air conditioner"}).json()
     item = client.post(
         "/api/maintenance-items",
         json={
-            "appliance_id": appliance["id"],
+            "asset_id": asset["id"],
             "sku": None,
             "name": "Filter cleaning",
             "description": None,
@@ -683,7 +755,7 @@ def test_deleting_appliance_detaches_linked_supply_instead_of_erroring():
         },
     ).json()
 
-    response = client.delete(f"/api/appliances/{appliance['id']}")
+    response = client.delete(f"/api/assets/{asset['id']}")
 
     assert response.status_code == 204
     assert client.get(f"/api/supplies/{supply['id']}").json()["maintenance_item_id"] is None

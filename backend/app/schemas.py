@@ -4,10 +4,14 @@ from decimal import Decimal
 from pydantic import BaseModel, ConfigDict
 
 
-# ---------- Appliance ----------
+# ---------- Asset ----------
 
 
-class ApplianceBase(BaseModel):
+class AssetBase(BaseModel):
+    parent_id: int | None = None
+    location_id: int | None = None
+    category: str = "appliance"
+    status: str = "active"
     name: str
     brand: str | None = None
     model: str | None = None
@@ -20,15 +24,15 @@ class ApplianceBase(BaseModel):
     residual_value: Decimal = Decimal("0.00")
 
 
-class ApplianceCreate(ApplianceBase):
+class AssetCreate(AssetBase):
     pass
 
 
-class ApplianceUpdate(ApplianceBase):
+class AssetUpdate(AssetBase):
     pass
 
 
-class Appliance(ApplianceBase):
+class Asset(AssetBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -43,7 +47,7 @@ class Appliance(ApplianceBase):
 
 
 class MaintenanceItemBase(BaseModel):
-    appliance_id: int
+    asset_id: int
     sku: str | None = None
     name: str
     description: str | None = None
@@ -69,7 +73,7 @@ class MaintenanceItem(MaintenanceItemBase):
 
 
 class MaintenanceItemForecast(MaintenanceItem):
-    appliance_name: str
+    asset_name: str
     next_due_at: date | None
     status: str  # "overdue" | "due_soon" | "ok" | "unscheduled"
 
@@ -109,7 +113,7 @@ class Supply(SupplyBase):
 
 
 class ExtraordinaryMaintenanceBase(BaseModel):
-    appliance_id: int
+    asset_id: int
     performed_at: date
     description: str
     replaced_maintenance_item_id: int | None = None

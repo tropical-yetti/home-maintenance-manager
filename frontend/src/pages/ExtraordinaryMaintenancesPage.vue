@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from "vue";
 import { api } from "../api/client.js";
 
 const emptyForm = {
-  appliance_id: "",
+  asset_id: "",
   performed_at: "",
   description: "",
   replaced_maintenance_item_id: "",
@@ -11,7 +11,7 @@ const emptyForm = {
 };
 
 const entries = ref([]);
-const appliances = ref([]);
+const assets = ref([]);
 const maintenanceItems = ref([]);
 const form = reactive({ ...emptyForm });
 const editingId = ref(null);
@@ -27,9 +27,9 @@ function load() {
       error.value = e.message;
     });
   api
-    .get("/appliances")
+    .get("/assets")
     .then((data) => {
-      appliances.value = data;
+      assets.value = data;
     })
     .catch((e) => {
       error.value = e.message;
@@ -46,20 +46,20 @@ function load() {
 
 onMounted(load);
 
-const itemsForAppliance = computed(() =>
+const itemsForAsset = computed(() =>
   maintenanceItems.value.filter(
-    (item) => String(item.appliance_id) === String(form.appliance_id)
+    (item) => String(item.asset_id) === String(form.asset_id)
   )
 );
 
-// Changing the appliance invalidates whatever replaced-item was picked for the
-// previous appliance, matching the React version's combined onChange behavior.
-// flush: "sync" matters here: handleEdit() below sets appliance_id and then
+// Changing the asset invalidates whatever replaced-item was picked for the
+// previous asset, matching the React version's combined onChange behavior.
+// flush: "sync" matters here: handleEdit() below sets asset_id and then
 // replaced_maintenance_item_id in the same synchronous block. With the default
 // deferred flush, this watcher would run after handleEdit finishes and wipe out
 // the replaced_maintenance_item_id it had just set.
 watch(
-  () => form.appliance_id,
+  () => form.asset_id,
   () => {
     form.replaced_maintenance_item_id = "";
   },
@@ -74,7 +74,7 @@ function resetForm() {
 async function handleSubmit() {
   error.value = null;
   const payload = {
-    appliance_id: Number(form.appliance_id),
+    asset_id: Number(form.asset_id),
     performed_at: form.performed_at,
     description: form.description,
     replaced_maintenance_item_id: form.replaced_maintenance_item_id
@@ -97,7 +97,7 @@ async function handleSubmit() {
 
 function handleEdit(entry) {
   editingId.value = entry.id;
-  form.appliance_id = String(entry.appliance_id);
+  form.asset_id = String(entry.asset_id);
   form.performed_at = entry.performed_at;
   form.description = entry.description;
   form.replaced_maintenance_item_id = entry.replaced_maintenance_item_id
@@ -117,8 +117,8 @@ async function handleDelete(id) {
   }
 }
 
-function applianceName(id) {
-  return appliances.value.find((a) => a.id === id)?.name || "—";
+function assetName(id) {
+  return assets.value.find((a) => a.id === id)?.name || "—";
 }
 
 function maintenanceItemName(id) {
@@ -136,10 +136,10 @@ function maintenanceItemName(id) {
       <form @submit.prevent="handleSubmit">
         <div class="form-grid">
           <div class="field">
-            <label>Appliance *</label>
-            <select v-model="form.appliance_id" required>
-              <option value="" disabled>Select an appliance</option>
-              <option v-for="a in appliances" :key="a.id" :value="a.id">{{ a.name }}</option>
+            <label>Asset *</label>
+            <select v-model="form.asset_id" required>
+              <option value="" disabled>Select an asset</option>
+              <option v-for="a in assets" :key="a.id" :value="a.id">{{ a.name }}</option>
             </select>
           </div>
           <div class="field">
@@ -148,9 +148,9 @@ function maintenanceItemName(id) {
           </div>
           <div class="field">
             <label>Replaced maintenance item (optional)</label>
-            <select v-model="form.replaced_maintenance_item_id" :disabled="!form.appliance_id">
+            <select v-model="form.replaced_maintenance_item_id" :disabled="!form.asset_id">
               <option value="">None</option>
-              <option v-for="item in itemsForAppliance" :key="item.id" :value="item.id">
+              <option v-for="item in itemsForAsset" :key="item.id" :value="item.id">
                 {{ item.name }}
               </option>
             </select>
@@ -185,7 +185,7 @@ function maintenanceItemName(id) {
           <thead>
             <tr>
               <th>Date</th>
-              <th>Appliance</th>
+              <th>Asset</th>
               <th>Description</th>
               <th>Replaced item</th>
               <th></th>
@@ -194,7 +194,7 @@ function maintenanceItemName(id) {
           <tbody>
             <tr v-for="entry in entries" :key="entry.id">
               <td>{{ entry.performed_at }}</td>
-              <td>{{ applianceName(entry.appliance_id) }}</td>
+              <td>{{ assetName(entry.asset_id) }}</td>
               <td>{{ entry.description }}</td>
               <td class="muted">{{ maintenanceItemName(entry.replaced_maintenance_item_id) }}</td>
               <td class="row-actions">

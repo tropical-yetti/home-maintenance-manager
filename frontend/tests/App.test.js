@@ -19,7 +19,7 @@ function testRouter() {
     history: createMemoryHistory(),
     routes: [
       { path: "/", component: Stub },
-      { path: "/appliances", component: Stub },
+      { path: "/assets", component: Stub },
       { path: "/maintenance-items", component: Stub },
       { path: "/supplies", component: Stub },
       { path: "/extraordinary-maintenances", component: Stub },
@@ -43,7 +43,7 @@ describe("App", () => {
     await router.isReady();
 
     const text = wrapper.text();
-    ["Forecast", "Appliances", "Maintenance Items", "Supplies", "Extraordinary Maintenances"].forEach(
+    ["Forecast", "Assets", "Maintenance Items", "Supplies", "Extraordinary Maintenances"].forEach(
       (label) => expect(text).toContain(label)
     );
   });

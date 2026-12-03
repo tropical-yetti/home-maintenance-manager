@@ -33,8 +33,8 @@ def get_forecast(db: Session = Depends(get_db)):
         results.append(
             schemas.MaintenanceItemForecast(
                 id=item.id,
-                appliance_id=item.appliance_id,
-                appliance_name=item.appliance.name,
+                asset_id=item.asset_id,
+                asset_name=item.asset.name,
                 sku=item.sku,
                 name=item.name,
                 description=item.description,

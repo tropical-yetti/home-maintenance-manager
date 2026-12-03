@@ -8,10 +8,23 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .database import Base
 
 
-class Appliance(Base):
-    __tablename__ = "appliances"
+class Asset(Base):
+    __tablename__ = "assets"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # parent_id covers sub-assets (e.g. Car -> Set of tires; House -> Exterior paint).
+    # location_id is optional and standalone-safe: Location (see below) has existed
+    # since before Asset, so this can be nullable and wired up incrementally.
+    parent_id: Mapped[int | None] = mapped_column(
+        ForeignKey("assets.id", ondelete="SET NULL"), nullable=True
+    )
+    location_id: Mapped[int | None] = mapped_column(
+        ForeignKey("locations.id", ondelete="SET NULL"), nullable=True
+    )
+    # Plain validated strings rather than a native DB enum (see PLAN.md §2.2): adding a
+    # new category/status later is then just a Pydantic Literal change, no migration.
+    category: Mapped[str] = mapped_column(String(40), nullable=False, server_default="appliance")
+    status: Mapped[str] = mapped_column(String(40), nullable=False, server_default="active")
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     brand: Mapped[str | None] = mapped_column(String(120), nullable=True)
     model: Mapped[str | None] = mapped_column(String(120), nullable=True)
@@ -26,7 +39,7 @@ class Appliance(Base):
     service_manual_original_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     # For future depreciation calculations (straight-line: purchase_value / useful_life_years,
     # adjusted for age since purchase_date). All optional since this is retrofitted onto
-    # appliances that may already be registered without this information on hand.
+    # assets that may already be registered without this information on hand.
     purchase_value: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
     purchase_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     useful_life_years: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -42,21 +55,24 @@ class Appliance(Base):
     )
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
+    parent: Mapped["Asset | None"] = relationship(back_populates="children", remote_side=[id])
+    children: Mapped[list["Asset"]] = relationship(back_populates="parent")
+    location: Mapped["Location | None"] = relationship()
     maintenance_items: Mapped[list["MaintenanceItem"]] = relationship(
-        back_populates="appliance", cascade="all, delete-orphan"
+        back_populates="asset", cascade="all, delete-orphan"
     )
     extraordinary_maintenances: Mapped[list["ExtraordinaryMaintenance"]] = relationship(
-        back_populates="appliance", cascade="all, delete-orphan"
+        back_populates="asset", cascade="all, delete-orphan"
     )
 
 
 class MaintenanceItem(Base):
-    """A recurring maintenance task defined for an appliance (e.g. 'Filter replacement' every 12 months)."""
+    """A recurring maintenance task defined for an asset (e.g. 'Filter replacement' every 12 months)."""
 
     __tablename__ = "maintenance_items"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    appliance_id: Mapped[int] = mapped_column(ForeignKey("appliances.id"), nullable=False)
+    asset_id: Mapped[int] = mapped_column(ForeignKey("assets.id"), nullable=False)
     sku: Mapped[str | None] = mapped_column(String(80), nullable=True)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -70,7 +86,7 @@ class MaintenanceItem(Base):
     estimated_cost: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
-    appliance: Mapped["Appliance"] = relationship(back_populates="maintenance_items")
+    asset: Mapped["Asset"] = relationship(back_populates="maintenance_items")
     supplies: Mapped[list["Supply"]] = relationship(back_populates="maintenance_item")
     replaced_by: Mapped[list["ExtraordinaryMaintenance"]] = relationship(
         back_populates="replaced_maintenance_item"
@@ -108,7 +124,7 @@ class ExtraordinaryMaintenance(Base):
     __tablename__ = "extraordinary_maintenances"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    appliance_id: Mapped[int] = mapped_column(ForeignKey("appliances.id"), nullable=False)
+    asset_id: Mapped[int] = mapped_column(ForeignKey("assets.id"), nullable=False)
     performed_at: Mapped[date] = mapped_column(Date, nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     replaced_maintenance_item_id: Mapped[int | None] = mapped_column(
@@ -117,7 +133,7 @@ class ExtraordinaryMaintenance(Base):
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
-    appliance: Mapped["Appliance"] = relationship(back_populates="extraordinary_maintenances")
+    asset: Mapped["Asset"] = relationship(back_populates="extraordinary_maintenances")
     replaced_maintenance_item: Mapped["MaintenanceItem | None"] = relationship(
         back_populates="replaced_by"
     )
@@ -125,7 +141,7 @@ class ExtraordinaryMaintenance(Base):
 
 class Location(Base):
     """A room or area of the property (e.g. 'Kitchen', 'Garage'), for organizing assets
-    physically. Standalone for now — PLAN.md's Fase 1 will later add Asset.location_id."""
+    physically. Asset.location_id references this."""
 
     __tablename__ = "locations"
 

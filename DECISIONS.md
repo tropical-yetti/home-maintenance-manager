@@ -249,6 +249,49 @@ work orders for the item, or shows "no estimate" rather than guessing.
 Not used in any calculation yet — this slice only adds the field, the
 migration, and the form/table wiring in `MaintenanceItemsPage.vue`.
 
+## 2026-12-02 — `Appliance` renamed to `Asset`, with category/status/location/parent
+
+Fourth slice of `PLAN.md`'s Fase 1 — the rename deferred in the two entries
+above. Unlike those, this one is deliberately *not* split further: the
+table/model/schema/route/frontend rename is breaking either way
+(`/api/appliances` → `/api/assets`, `AppliancesPage.vue` → `AssetsPage.vue`),
+so there's no smaller independent slice to peel off it, and `Location`
+(needed for `location_id`) was already merged. Did the rename and the four
+classification/relationship fields together in one PR:
+
+- `category` (`appliance`/`building`/`vehicle`/`it_equipment`/`other`,
+  default `"appliance"`) and `status` (`active`/`in_maintenance`/`retired`,
+  default `"active"`) — plain validated strings per §2.2, not a DB enum.
+- `location_id` (FK → `locations.id`, nullable, `ondelete="SET NULL"`) —
+  the wiring `Location` was waiting for.
+- `parent_id` (FK → `assets.id`, nullable, `ondelete="SET NULL"`) — for
+  sub-assets (a car's tire set, a house's exterior paint), validated against
+  self-parenting the same way `Location.parent_location_id` is.
+- `MaintenanceItem.appliance_id` and `ExtraordinaryMaintenance.appliance_id`
+  renamed to `asset_id` to match, rather than leaving them pointing at the
+  renamed table under their old name indefinitely.
+
+Migration renames the table with `op.rename_table('appliances', 'assets')`
+rather than dropping/recreating it, specifically to keep existing rows and
+let SQLite's own FK-reference rewriting handle the dependent tables —
+verified directly (not assumed): after the rename, `PRAGMA
+foreign_key_list(maintenance_items)` showed the constraint already
+retargeted to `assets`, with no extra step needed. `alembic check` against
+the post-migration schema confirms it matches the models exactly.
+
+Still deliberately deferred — no non-appliance category actually needs them
+yet:
+
+- **No `useful_life_months`, `current_meter`, `meter_unit`.** Same reasoning
+  as before: these matter once `MaintenancePlan`'s meter-based intervals
+  land, not for the CAPEX formula itself.
+- **No `WorkOrder.provider_id` / `ServiceProvider` wiring.** Waits on
+  `WorkOrder` unifying `ExtraordinaryMaintenance` and preventive completions.
+- **No sub-asset ("parent") column in the Assets table.** `parent_id` is
+  settable and shows correctly in the edit form, but the table itself only
+  shows category/status/location — full sub-asset listings are `PLAN.md`
+  Fase 2's "Asset Almanac" timeline, not this slice.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the
