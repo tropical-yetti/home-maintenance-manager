@@ -81,11 +81,23 @@ class MaintenancePlan(MaintenancePlanBase):
     created_at: datetime
 
 
+class MissingSupply(BaseModel):
+    supply_id: int
+    name: str
+    quantity_in_stock: int
+    default_quantity: int
+
+
 class MaintenancePlanForecast(MaintenancePlan):
     asset_name: str
     next_due_at: date | None
     next_due_meter: int | None
     status: str  # "overdue" | "due_soon" | "ok" | "unscheduled"
+    # Complementary alert (PLAN.md §4.1.4), independent of `status` — a plan can have
+    # zero or more supplies suggested via MaintenancePlanSupply whose Supply.quantity_in_stock
+    # has fallen below what's needed. Untracked supplies (quantity_in_stock is None) are
+    # never flagged — there's nothing to compare against.
+    missing_supplies: list[MissingSupply] = []
 
 
 # ---------- Supply ----------

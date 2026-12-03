@@ -45,6 +45,25 @@ def _status(plan: models.MaintenancePlan, current_meter: int | None, today: date
     return "ok"
 
 
+def _missing_supplies(plan: models.MaintenancePlan) -> list[schemas.MissingSupply]:
+    """PLAN.md §4.1.4: a plan can have more than one suggested supply running low at
+    once. Untracked supplies (quantity_in_stock is None) are skipped — there's nothing
+    to compare the suggested quantity against."""
+    missing = []
+    for link in plan.plan_supplies:
+        stock = link.supply.quantity_in_stock
+        if stock is not None and stock < link.default_quantity:
+            missing.append(
+                schemas.MissingSupply(
+                    supply_id=link.supply_id,
+                    name=link.supply.name,
+                    quantity_in_stock=stock,
+                    default_quantity=link.default_quantity,
+                )
+            )
+    return missing
+
+
 @router.get("", response_model=list[schemas.MaintenancePlanForecast])
 def get_forecast(db: Session = Depends(get_db)):
     """Maintenance forecast for every maintenance plan on an active asset, used to
@@ -78,6 +97,7 @@ def get_forecast(db: Session = Depends(get_db)):
                 next_due_at=plan.next_due_at,
                 next_due_meter=plan.next_due_meter,
                 status=_status(plan, plan.asset.current_meter, today),
+                missing_supplies=_missing_supplies(plan),
             )
         )
 

@@ -507,6 +507,25 @@ existed, just unused by the forecast calculation until now):
   existing due/overdue signal, not a change to it), so it's left for its own
   slice rather than bundled here.
 
+## 2026-12-03 — `missing_supply` alert added to the forecast (PLAN.md §4.1.4)
+
+Tenth slice, picking up the one thing explicitly deferred at the end of the
+previous slice. No schema change — `MaintenancePlanSupply.default_quantity`
+and `Supply.quantity_in_stock` both already existed, this just adds a
+computed field reading them:
+
+- **`MaintenancePlanForecast.missing_supplies`** (new, `list[MissingSupply]`,
+  default `[]`) — for each supply a plan suggests via `MaintenancePlanSupply`,
+  flagged if `Supply.quantity_in_stock < default_quantity`. A plan can have
+  more than one simultaneously, per `PLAN.md`. Untracked supplies
+  (`quantity_in_stock is None`) are never flagged — there's nothing to
+  compare the suggested quantity against.
+- **Deliberately independent of `status`**: this is a second, parallel
+  alert, not a new `status` value — a plan that's `"ok"` by date/meter can
+  still show up with a low-stock supply, and the UI (`ForecastPage.vue`)
+  surfaces it as its own column plus its own notification-banner count,
+  rather than folding it into the existing overdue/due-soon badge.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the
@@ -519,7 +538,11 @@ existed, just unused by the forecast calculation until now):
   Deferred: it's a breaking multi-major jump, and the risk only applies
   while `npm run dev` is actively running. Revisit if upgrading Vite
   becomes necessary for another reason.
-- **`Supply.quantity_in_stock` low-stock alerting** — consumption itself is
-  now automatic (`WorkOrderSupplyUsage`, see the 2026-12-03 `WorkOrder`
-  entry above), but there's no alert yet when stock on hand runs low or
-  negative. Not yet decided whether to add one.
+- **`Supply.quantity_in_stock` low-stock alerting is now partial, not
+  absent** — the forecast's `missing_supplies` (see the 2026-12-03
+  `missing_supply` entry above) only flags a supply when it's linked to a
+  plan via `MaintenancePlanSupply` *and* stock has fallen below that link's
+  `default_quantity`. A supply with no plan link at all, or one that's gone
+  negative but is still `>= default_quantity` on every plan it's linked to,
+  still has no alert. Not yet decided whether a standalone low-stock check
+  (independent of any plan) is worth adding.
