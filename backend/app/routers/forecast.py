@@ -8,24 +8,56 @@ from ..database import get_db
 
 router = APIRouter(prefix="/api/forecast", tags=["forecast"])
 
-DUE_SOON_WINDOW_DAYS = 15
+# PLAN.md §4.1: revised from the original 15-day badge threshold.
+DUE_SOON_WINDOW_DAYS = 30
+METER_DUE_SOON_FRACTION = 0.10
 
 
-def _status(next_due_at: date | None, today: date) -> str:
-    if next_due_at is None:
+def _status(plan: models.MaintenancePlan, current_meter: int | None, today: date) -> str:
+    """Time and meter criteria are evaluated independently, and whichever is more
+    critical wins (PLAN.md §4.1) — e.g. a plan that's "ok" by date but overdue by
+    meter is still overdue overall."""
+    if plan.last_performed_at is None and plan.last_performed_meter is None:
         return "unscheduled"
-    if next_due_at < today:
+
+    next_due_at = plan.next_due_at
+    next_due_meter = plan.next_due_meter
+
+    time_overdue = next_due_at is not None and next_due_at < today
+    meter_overdue = (
+        next_due_meter is not None and current_meter is not None and current_meter > next_due_meter
+    )
+    if time_overdue or meter_overdue:
         return "overdue"
-    if next_due_at <= today + timedelta(days=DUE_SOON_WINDOW_DAYS):
+
+    time_due_soon = next_due_at is not None and next_due_at <= today + timedelta(
+        days=DUE_SOON_WINDOW_DAYS
+    )
+    meter_due_soon = (
+        next_due_meter is not None
+        and current_meter is not None
+        and plan.interval_meter is not None
+        and (next_due_meter - current_meter) <= METER_DUE_SOON_FRACTION * plan.interval_meter
+    )
+    if time_due_soon or meter_due_soon:
         return "due_soon"
+
     return "ok"
 
 
 @router.get("", response_model=list[schemas.MaintenancePlanForecast])
 def get_forecast(db: Session = Depends(get_db)):
-    """Maintenance forecast for every maintenance plan, used to power due/overdue notifications."""
+    """Maintenance forecast for every maintenance plan on an active asset, used to
+    power due/overdue notifications. Plans on a retired/in_maintenance asset are
+    excluded (PLAN.md §4.1) — there's nothing to warn about on an asset that isn't
+    actively in service."""
     today = date.today()
-    plans = db.query(models.MaintenancePlan).all()
+    plans = (
+        db.query(models.MaintenancePlan)
+        .join(models.Asset)
+        .filter(models.Asset.status == "active")
+        .all()
+    )
 
     order = {"overdue": 0, "due_soon": 1, "unscheduled": 2, "ok": 3}
     results = []
@@ -44,7 +76,8 @@ def get_forecast(db: Session = Depends(get_db)):
                 last_performed_meter=plan.last_performed_meter,
                 created_at=plan.created_at,
                 next_due_at=plan.next_due_at,
-                status=_status(plan.next_due_at, today),
+                next_due_meter=plan.next_due_meter,
+                status=_status(plan, plan.asset.current_meter, today),
             )
         )
 

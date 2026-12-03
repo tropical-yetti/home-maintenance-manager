@@ -85,6 +85,35 @@ describe("ForecastPage", () => {
     expect(wrapper.find(".card").text()).toContain("maintenance item(s) overdue");
   });
 
+  it("shows the due-soon count with a 30-day window label", () => {
+    mockForecast.value = [{ ...sampleForecast()[2], status: "due_soon" }];
+
+    const wrapper = mount(ForecastPage);
+
+    expect(wrapper.text()).toContain("due within 30 days");
+  });
+
+  it("shows meter interval and next-due-meter alongside time-based ones", () => {
+    mockForecast.value = [
+      {
+        id: 4,
+        asset_name: "Car",
+        name: "Oil change",
+        interval_months: null,
+        interval_meter: 10000,
+        last_performed_at: null,
+        next_due_at: null,
+        next_due_meter: 20000,
+        status: "ok",
+      },
+    ];
+
+    const wrapper = mount(ForecastPage);
+
+    expect(wrapper.find("tbody tr").text()).toContain("10000 meter");
+    expect(wrapper.find("tbody tr").text()).toContain("20000");
+  });
+
   it("hides the notification banner when nothing is overdue or due soon", () => {
     mockForecast.value = [sampleForecast()[2]]; // only the "ok" item
 

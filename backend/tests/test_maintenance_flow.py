@@ -302,7 +302,7 @@ def test_maintenance_plan_meter_only_interval_is_allowed():
     assert body["interval_meter"] == 10000
 
 
-def test_forecast_due_soon_window_is_15_days():
+def test_forecast_due_soon_window_is_30_days():
     asset = client.post("/api/assets", json={"name": "Water heater"}).json()
 
     def make_item(name, days_until_due):
@@ -329,8 +329,8 @@ def test_forecast_due_soon_window_is_15_days():
         )
         return item["id"]
 
-    within_window_id = make_item("Anode inspection", 10)
-    outside_window_id = make_item("Pressure valve check", 20)
+    within_window_id = make_item("Anode inspection", 25)
+    outside_window_id = make_item("Pressure valve check", 40)
 
     forecast = client.get("/api/forecast").json()
     within_window = next(f for f in forecast if f["id"] == within_window_id)
@@ -338,6 +338,96 @@ def test_forecast_due_soon_window_is_15_days():
 
     assert within_window["status"] == "due_soon"
     assert outside_window["status"] == "ok"
+
+
+def _make_meter_plan(asset_id, interval_meter=10000):
+    return client.post(
+        "/api/maintenance-plans",
+        json={
+            "asset_id": asset_id,
+            "sku": None,
+            "name": "Oil change",
+            "description": None,
+            "interval_meter": interval_meter,
+        },
+    ).json()
+
+
+def test_forecast_meter_only_plan_is_unscheduled_until_first_work_order():
+    asset = client.post("/api/assets", json={"name": "Car", "category": "vehicle"}).json()
+    plan = _make_meter_plan(asset["id"])
+
+    forecast = client.get("/api/forecast").json()
+    entry = next(f for f in forecast if f["id"] == plan["id"])
+    assert entry["status"] == "unscheduled"
+    assert entry["next_due_meter"] is None
+
+
+def test_forecast_meter_based_overdue_even_when_time_criterion_is_ok():
+    asset = client.post(
+        "/api/assets", json={"name": "Car", "category": "vehicle", "current_meter": 21000}
+    ).json()
+    plan = _make_meter_plan(asset["id"], interval_meter=10000)
+    client.post(
+        "/api/work-orders",
+        json={
+            "asset_id": asset["id"],
+            "maintenance_plan_id": plan["id"],
+            "work_type": "preventive",
+            "performed_at": date.today().isoformat(),
+            "description": "Oil changed",
+            "meter_at_execution": 10000,
+        },
+    )
+
+    forecast = client.get("/api/forecast").json()
+    entry = next(f for f in forecast if f["id"] == plan["id"])
+    assert entry["next_due_meter"] == 20000
+    assert entry["status"] == "overdue"
+
+
+def test_forecast_meter_based_due_soon_within_10_percent_of_interval():
+    asset = client.post(
+        "/api/assets", json={"name": "Car", "category": "vehicle", "current_meter": 19500}
+    ).json()
+    plan = _make_meter_plan(asset["id"], interval_meter=10000)
+    client.post(
+        "/api/work-orders",
+        json={
+            "asset_id": asset["id"],
+            "maintenance_plan_id": plan["id"],
+            "work_type": "preventive",
+            "performed_at": date.today().isoformat(),
+            "description": "Oil changed",
+            "meter_at_execution": 10000,
+        },
+    )
+
+    forecast = client.get("/api/forecast").json()
+    entry = next(f for f in forecast if f["id"] == plan["id"])
+    assert entry["next_due_meter"] == 20000
+    assert entry["status"] == "due_soon"
+
+
+def test_forecast_excludes_plans_for_non_active_assets():
+    asset = client.post("/api/assets", json={"name": "Old fridge"}).json()
+    plan = client.post(
+        "/api/maintenance-plans",
+        json={
+            "asset_id": asset["id"],
+            "sku": None,
+            "name": "Filter cleaning",
+            "description": None,
+            "interval_months": 6,
+        },
+    ).json()
+    client.put(
+        f"/api/assets/{asset['id']}",
+        json={"name": "Old fridge", "category": "appliance", "status": "retired"},
+    )
+
+    forecast = client.get("/api/forecast").json()
+    assert all(f["id"] != plan["id"] for f in forecast)
 
 
 def test_sqlite_foreign_keys_pragma_is_enabled():

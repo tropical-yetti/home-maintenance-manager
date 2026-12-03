@@ -98,7 +98,7 @@ const dueSoonCount = computed(() => forecast.value.filter((f) => f.status === "d
           ><strong>{{ overdueCount }}</strong> maintenance item(s) overdue.
         </template>
         <template v-if="dueSoonCount > 0"
-          ><strong>{{ dueSoonCount }}</strong> maintenance item(s) due within 15 days.</template
+          ><strong>{{ dueSoonCount }}</strong> maintenance item(s) due within 30 days.</template
         >
       </p>
     </div>
@@ -148,9 +148,16 @@ const dueSoonCount = computed(() => forecast.value.filter((f) => f.status === "d
                 />
                 {{ f.name }}
               </td>
-              <td>{{ f.interval_months }} mo</td>
+              <td>
+                <template v-if="f.interval_months != null">{{ f.interval_months }} mo</template>
+                <template v-if="f.interval_months != null && f.interval_meter != null"> / </template>
+                <template v-if="f.interval_meter != null">{{ f.interval_meter }} meter</template>
+              </td>
               <td class="muted">{{ f.last_performed_at || "never" }}</td>
-              <td class="muted">{{ f.next_due_at || "—" }}</td>
+              <td class="muted">
+                {{ f.next_due_at || "—" }}
+                <template v-if="f.next_due_meter != null">({{ f.next_due_meter }})</template>
+              </td>
               <td>
                 <span :class="`status-badge status-${f.status}`">{{
                   STATUS_LABELS[f.status]
