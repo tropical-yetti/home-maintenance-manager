@@ -84,6 +84,7 @@ class MaintenancePlan(MaintenancePlanBase):
 class MaintenancePlanForecast(MaintenancePlan):
     asset_name: str
     next_due_at: date | None
+    next_due_meter: int | None
     status: str  # "overdue" | "due_soon" | "ok" | "unscheduled"
 
 

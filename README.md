@@ -206,12 +206,17 @@ baked in at build time) explicitly instead of relying on the LAN defaults.
   and how much; decrements `Supply.quantity_in_stock` (allowed to go
   negative — see `DECISIONS.md`). Not limited to what the plan suggests via
   `MaintenancePlanSupply`: a work order can use any supply, in any quantity.
-- **Forecast** — computed per maintenance plan from `last_performed_at +
-  interval_months`; the Forecast page flags items as overdue / due soon / ok
-  / unscheduled (this is the "notify about preventive maintenance" surface —
-  currently an in-app dashboard, no email/push yet). Its "Log" button now
-  creates a `WorkOrder` (`work_type=preventive`) under the hood instead of
-  hitting a dedicated completion endpoint.
+- **Forecast** — computed per maintenance plan, from whichever of
+  `last_performed_at + interval_months` (time) and `last_performed_meter +
+  interval_meter` (meter/usage) applies; when a plan has both, whichever
+  criterion is more critical wins (PLAN.md §4.1). Only plans on an `active`
+  asset are included — a retired/in_maintenance asset's plans don't show up
+  at all. Flags items as overdue / due soon (within 30 days, or within 10%
+  of the meter interval) / ok / unscheduled (this is the "notify about
+  preventive maintenance" surface — currently an in-app dashboard, no
+  email/push yet). Its "Log" button now creates a `WorkOrder`
+  (`work_type=preventive`) under the hood instead of hitting a dedicated
+  completion endpoint.
 - **Location** — a room/area of the property (optionally nested, e.g.
   "Backyard" > "Shed"). `Asset.location_id` references it; still no
   dedicated UI for managing locations themselves (API only — picking an

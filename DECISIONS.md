@@ -477,6 +477,36 @@ deferred at the end of the `WorkOrder` slice above (`meter_at_execution`,
   `interval_meter`/`last_performed_meter` fields are populated (write side)
   but not yet read by the forecast calculation.
 
+## 2026-12-03 — `ForecastService` rewritten to be meter-aware (PLAN.md §4.1)
+
+Ninth slice of `PLAN.md`'s Fase 1, picking up exactly what the previous
+slice's "still deferred" note called out — this one is pure logic, no new
+schema (`interval_meter`/`last_performed_meter`/`current_meter` all already
+existed, just unused by the forecast calculation until now):
+
+- **`MaintenancePlan.next_due_meter`** (new property, mirrors `next_due_at`):
+  `last_performed_meter + interval_meter`, `None` if either input is
+  missing.
+- **`_status` rewritten** to evaluate time and meter criteria independently
+  and let whichever is more critical win, per `PLAN.md` §4.1: `unscheduled`
+  is now checked directly against `last_performed_at`/`last_performed_meter`
+  both being empty (not derived from `next_due_at`, since a meter-only plan
+  has no `next_due_at` at all even once it's been performed); `overdue` if
+  either `today > next_due_at` or `current_meter > next_due_meter`;
+  `due_soon` if either the date falls within the window or the meter
+  remaining is `<= 10%` of `interval_meter`.
+- **`DUE_SOON_WINDOW_DAYS` changed from 15 to 30** — the deliberate
+  revision `PLAN.md` itself calls for, now applied.
+- **Forecast now filters to `Asset.status == "active"`** (`PLAN.md`: "para
+  cada `MaintenancePlan` pertencente a um ativo com `status == 'active'`"):
+  a retired or in-maintenance asset's plans no longer appear in
+  `/api/forecast` at all, not even as a non-urgent "ok" row.
+- **Still deferred**: the `missing_supply` alert (checking
+  `MaintenancePlanSupply.default_quantity` against `Supply.quantity_in_stock`)
+  — it's a distinct additive concern (a new alert type layered on top of the
+  existing due/overdue signal, not a change to it), so it's left for its own
+  slice rather than bundled here.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the

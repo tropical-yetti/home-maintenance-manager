@@ -119,6 +119,12 @@ class MaintenancePlan(Base):
             return None
         return self.last_performed_at + relativedelta(months=self.interval_months)
 
+    @property
+    def next_due_meter(self) -> int | None:
+        if self.last_performed_meter is None or self.interval_meter is None:
+            return None
+        return self.last_performed_meter + self.interval_meter
+
 
 class Supply(Base):
     """A consumable/part (insumo) used for maintenance. Linked to the maintenance plans
