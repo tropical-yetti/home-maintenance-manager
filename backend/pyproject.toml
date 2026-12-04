@@ -11,6 +11,7 @@ dependencies = [
     "python-dateutil==2.9.0.post0",
     "alembic==1.19.1",
     "python-multipart==0.0.32",
+    "apscheduler>=3.11.3",
 ]
 
 [dependency-groups]
