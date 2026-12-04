@@ -1043,6 +1043,73 @@ endpoints built across the previous four slices.
   nav-link count (7 → 8) for the new `/budget` entry.
 - **No migration** — pure frontend slice, no schema change.
 
+## 2026-12-04 — PWA support (PLAN.md §6, Fase 4)
+
+First Fase 4 slice, chosen over the iCalendar feed, active notifications,
+and the Annual Review Assistant — all independent. The user picked this
+one first.
+
+- **`vite-plugin-pwa` with the default `generateSW` strategy** — this
+  project has no existing service-worker code to hand-write, and
+  `generateSW` (workbox precaching the build's own output) is the
+  zero-maintenance default: add/remove a static asset and the precache
+  list regenerates itself on the next build, no manual manifest to keep
+  in sync.
+- **Only static assets are precached, deliberately excluding `/api/*`.**
+  PLAN.md §6 itself scopes this task to "cache de assets estáticos", and a
+  household maintenance/budget app showing a stale cached balance or an
+  out-of-date forecast while silently appearing current would be worse
+  than simply failing to load data offline. `workbox.globPatterns` is
+  scoped to the build output's own file extensions
+  (`js,css,html,svg,png,ico`); no `runtimeCaching` entries were added for
+  the backend API (which also lives on a different origin/port in dev and
+  typically in production too, so workbox's default same-origin precache
+  wouldn't reach it anyway even unconfigured).
+- **`registerType: "autoUpdate"`**, not `"prompt"` — this app has no "a
+  new version is available, reload?" UI, and building one just for this
+  wasn't judged worth it for a single-user household tool. Auto-update
+  means a newly opened tab silently picks up the latest build, same
+  practical effect as a normal (non-PWA) hard refresh already has today.
+- **New icon**: a simple flat house glyph (white) on the existing
+  `--accent` blue (`#2563eb`), generated from two small hand-written SVGs
+  (`frontend/public/icon.svg` for standard/favicon/apple-touch-icon use,
+  `icon-maskable.svg` with extra inset padding for Android's maskable
+  safe zone) rasterized via Inkscape to the three PNG sizes a manifest
+  needs (192, 512, and a maskable 512) plus a 180×180 `apple-touch-icon`.
+  No design tool or new asset pipeline — this was a one-time generation
+  step; regenerate the same way (edit the SVG, re-run Inkscape at the
+  same sizes) if the icon ever needs to change.
+- **`theme_color`/`background_color`/`apple-touch-icon` link added
+  directly to `index.html`**, not left to the plugin's own HTML
+  auto-injection for everything — the plugin injects the manifest link
+  and registers the service worker automatically, but the
+  `apple-touch-icon` link and `<meta name="theme-color">` tag were added
+  explicitly so they're visible in source and work the same in `npm run
+  dev` too (where the PWA plugin itself is inert by default).
+- **New devDependency, not a runtime one** — `vite-plugin-pwa` (and the
+  `workbox-build`/`workbox-sw` it uses internally) only run at build time
+  to generate `sw.js`/`manifest.webmanifest`; nothing from the plugin
+  itself ships inside the app's own bundle.
+- **`npm audit` gained a few new moderate-severity entries** (via
+  `workbox-build`'s own `glob`/`minimatch`, and `js-beautify`/
+  `editorconfig` pulled in by `@vue/test-utils`'s existing `js-beautify`
+  dependency, which this install's resolution bumped into range) — all
+  build-time/dev tooling, never shipped to the browser, same threat model
+  already accepted for the pre-existing deferred esbuild dev-server
+  advisory. The pre-existing *critical* `tinypool` advisory (via
+  `vitest@2.1.9`) was confirmed unchanged by this install (`git diff` on
+  `package-lock.json` shows no `tinypool` entry touched) — not introduced
+  by this slice, stays bucketed with the already-deferred Vite major
+  upgrade.
+- **No live-browser verification this slice either** (same disclosed
+  limitation) — relied on `npm run build` (inspected the generated
+  `manifest.webmanifest`, `dist/index.html`'s injected tags, and `sw.js`'s
+  precache list directly to confirm no `/api/*` entries), `npm run dev`
+  to confirm the dev server still serves normally with the plugin
+  installed, and `npm run test` (138/138, unchanged — this slice touches
+  no Vue components, only build config and static assets).
+- **No migration** — frontend build tooling only.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the

@@ -106,6 +106,14 @@ loaded from — no config needed for `localhost` or a LAN IP. Set
 `VITE_API_BASE_URL` only if the backend is reachable at a different
 host/port than that (e.g. behind a reverse proxy or tunnel).
 
+The production build (`npm run build`) is an installable PWA (`PLAN.md`
+§6, via `vite-plugin-pwa`): a manifest + service worker precaching only
+the built static assets (JS/CSS/HTML/icons), so the app shell installs
+and opens offline, but `/api/*` calls are never cached — budget, forecast,
+and work-order data always hit the network when it's available rather
+than silently showing stale numbers. Disabled in `npm run dev`, same as
+the plugin's own default.
+
 The navigation shell adapts to three breakpoints (`PLAN.md` §5.1): a fixed
 bottom nav bar on mobile (<768px), a toggleable drawer on tablet
 (768–1024px), and the full top bar on desktop (>1024px).
