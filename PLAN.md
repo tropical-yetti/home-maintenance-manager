@@ -407,3 +407,19 @@ Cada fase abaixo é autocontida, testável e mantém a aplicação 100% funciona
 
 
 * **Critério de Conclusão:** App instalável via PWA, calendário `.ics` sincronizando prazos e revisão anual atualizando projeções em lote sem conflitos de gravação no SQLite.
+
+### Fase 5: Redesign Visual, Internacionalização e Exportação de Dados
+
+* **Objetivo:** Adotar a nova identidade visual do design system "Meadow & Paper" (portada para variáveis CSS, sem adotar Tailwind — ver `DECISIONS.md`), com navegação responsiva revisada, modo escuro, suporte a múltiplos idiomas e exportação de dados em lote.
+* **Tarefas:**
+* **Tokens visuais:** Portar cores, tipografia, espaçamento, raios e `motion` do DS para `style.css` como variáveis CSS. Preservar o estado `overdue` e o gráfico de 12 meses do Budget (ambos ausentes nos mockups do DS) sob a nova paleta. Fontes (`Fraunces`/`Geologica`/`Red Hat Mono`) e ícones (Material Symbols) carregados do Google Fonts CDN em runtime, como nos mockups — sem auto-hospedar; documentar a dependência de conexão com a internet e o fallback para a stack de fontes do sistema quando offline.
+* **Navegação responsiva:** Unificar mobile e tablet (`<1024px`) no padrão hambúrguer + drawer (hoje só existe para tablet), substituindo a bottom nav bar do mobile. Manter `768px` como o breakpoint de layout de conteúdo (grades, cards vs. tabelas) que já é hoje.
+* **Redesign de Assets:** Grid de cards (do mockup do DS), chips de filtro por categoria, busca por texto e um novo controle de ordenação (nome / categoria / valor de reposição / validade de garantia / % de vida útil).
+* **Redesign das páginas restantes:** Forecast, Maintenance Plans, Supplies, Work Orders, Locations, Service Providers, Budget e Annual Review, uma a uma, sobre os tokens/componentes já portados — cada página como um PR independente.
+* **Modo escuro:** Ligar os tokens dark já definidos no DS como tema selecionável, com preferência persistida localmente — só depois de todas as páginas estarem na paleta clara nova.
+* **Internacionalização:** Adotar `vue-i18n`; extrair as strings da UI para dicionários `en-US`/`pt-BR` (outros idiomas depois); números/datas/moeda via `Intl`; preferência de idioma persistida localmente (perfil por usuário fica para a Fase 9).
+* **Exportação de dados:** `GET /api/exports/sections` e `GET /api/exports`, com seleção de seções (Assets, Maintenance Plans, Supplies, Work Orders, Locations, Service Providers, Budget) e formato — `xlsx` (uma aba por seção, via `openpyxl`), `csv` (um arquivo por seção dentro de um `.zip`, via `csv`/`zipfile` da stdlib) ou `pdf` (seções combinadas num relatório único com o visual do DS, via WeasyPrint). Nova página `/export` no frontend com checklist de seções + seletor de formato.
+* **Revisão de acessibilidade:** Auditoria (manual e/ou automatizada) sobre o app já redesenhado, com ajustes — por último, para não auditar duas vezes.
+
+
+* **Critério de Conclusão:** Nova identidade visual em todas as páginas, incluindo `overdue` e o gráfico de 12 meses do Budget sob a nova paleta; navegação com hambúrguer em mobile e tablet; interface disponível em `en-US` e `pt-BR`; exportação funcional nos três formatos; sem regressão de acessibilidade introduzida pelo redesign.

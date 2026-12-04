@@ -1326,16 +1326,68 @@ into the real Vue app).
     upcoming items.** The chart stays — it satisfies `PLAN.md` §4.2.B's
     own completion criterion — restyled to the new palette, not
     replaced by the simpler list.
-- **Other mismatches noted, left for explicit decisions when Fase 5
-  scoping actually starts** (not resolved yet): the mockups model only
-  two fixed breakpoints (no tablet variant, unlike the current
-  bottom-bar/drawer/top-bar three-tier nav) and use a hamburger →
-  right-drawer mobile nav instead of the current bottom tab bar; fonts
-  (`Fraunces`/`Geologica`/`Red Hat Mono`) and the Material Symbols icon
-  font are loaded from Google's CDN in the mockups, which the real PWA
-  build should self-host instead, since the service worker only
-  precaches local static assets; Assets become a card grid in the
-  mocks instead of the current sortable table.
+- **Other mismatches noted at the time** (nav breakpoints, fonts, Assets
+  layout) **were resolved in the Fase 5 roadmap decision below** — see
+  that entry instead of treating this bullet as still open.
+
+## 2026-12-04 — Fase 5 roadmap: nav, fonts, i18n library, export formats
+
+Follow-up to the Tailwind decision above, made while writing the Fase 5
+section of `PLAN.md` (§6). Resolves the mismatches that entry had left
+open, plus two new library choices.
+
+- **Navigation: unify mobile and tablet on hamburger + drawer.** Tablet
+  (768-1024px) already has this pattern in `style.css`; mobile's bottom
+  nav bar is replaced by the same drawer, under one navigation
+  breakpoint (`max-width: 1024px`) instead of three separate nav
+  containers. `768px` stays as the **content-layout** breakpoint it
+  already is elsewhere in the file (`.timeline-table`/`.timeline-cards`,
+  `.review-table`/`.review-cards`, the WorkOrder bottom sheet) — nav
+  pattern and content layout are independent axes, not the same
+  breakpoint doing double duty.
+- **Fonts/icons: keep loading from Google Fonts CDN, don't self-host**
+  (reverses the previous entry's "should self-host instead" note — the
+  user explicitly chose to keep the CDN dependency as-is, same as the
+  mockups). Consequence to document in the README alongside the
+  existing PWA paragraph: the app now depends on
+  `fonts.googleapis.com`/`fonts.gstatic.com` at runtime for its custom
+  typography; without connectivity (e.g. the installed PWA opened
+  offline with no prior browser HTTP cache of those font files), it
+  falls back to the system font stack — layout and function are
+  unaffected, only the typography looks generic. This is consistent
+  with the already-existing decision not to let the service worker
+  precache anything outside the local static build (no `runtimeCaching`
+  for `/api/*` either) — third-party origins were never going to be
+  precached regardless.
+- **i18n library: `vue-i18n`**, not a hand-rolled dictionary + `Intl`.
+  Chosen over hand-rolling because pluralization/interpolation rules are
+  exactly the kind of "many subtle rules" problem this project has
+  already decided not to reinvent elsewhere (same reasoning as adding
+  `apscheduler` instead of a hand-written scheduler loop). `en-US` and
+  `pt-BR` ship first; both have simple two-form pluralization, so this
+  would have been tractable by hand too — the deciding factor was
+  avoiding reinventing a well-solved problem, not necessity.
+- **PDF export library: WeasyPrint**, not ReportLab. Chosen because the
+  PDF report needs to look like the DS (`PLAN.md` §6 Fase 5) —
+  WeasyPrint renders real HTML/CSS, so the report can reuse the same
+  color/font tokens as the web UI directly, and stays easy to keep in
+  sync if the DS changes later. Cost accepted: WeasyPrint needs native
+  libraries (Pango, Cairo, GDK-Pixbuf) that `python:3.12-slim`
+  (`backend/Dockerfile`'s base image) doesn't have — an `apt-get
+  install` layer needs adding there, and the equivalent system packages
+  need documenting in the README for anyone running the backend outside
+  Docker. ReportLab (pure Python, no native deps) was the alternative,
+  rejected because matching the DS's look by hand-coding drawing
+  commands is more work and drifts out of sync with the web UI over
+  time.
+- **XLSX export: `openpyxl`** (new dependency, pure Python, no native
+  libs) — hand-rolling the `.xlsx` zipped-XML format isn't reasonable,
+  unlike the iCalendar feed's plain-text format. **CSV/zip export**: no
+  new dependency — Python's stdlib `csv` and `zipfile` cover a one-file-
+  per-section archive with no need for a library.
+- **No migration, no code yet** — this and the Tailwind entry above are
+  both documentation for the Fase 5 roadmap written into `PLAN.md`;
+  implementation starts in a separate slice/PR.
 
 ## Deferred / open
 
