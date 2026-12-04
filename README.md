@@ -141,6 +141,20 @@ CSS/SVG-free column chart, since one widget doesn't justify a new
 dependency. `budget/history` has no UI consumption yet (see
 `DECISIONS.md`).
 
+The **Annual Review** page (`/annual-review`, `PLAN.md` §6, Fase 4) is a
+once-a-year batch-edit assistant for every active asset's
+`replacement_value` and `useful_life_months` — the two fields the
+budget/TCO/replacement-alert math depends on and that otherwise go stale.
+It's an editable grid on desktop/tablet and a sequential one-asset-at-a-time
+card (Previous/Next) on mobile, mirroring the Almanac's table/card
+breakpoint pattern. Only rows you actually changed are sent on "Save
+changes"; each save is a full `PUT /api/assets/{id}` (the endpoint
+replaces the whole asset, so the current row's full data is sent with just
+the two fields overridden) and saves run one at a time, not in parallel, to
+avoid concurrent writers against the single SQLite file. No new backend
+endpoints — it's a frontend-only slice on top of the existing
+`GET/PUT /api/assets`.
+
 The Asset form (`/assets`) shows the odometer/meter fields by default only
 for category `vehicle` — other categories can still reveal them on demand
 via a "+ Track a meter reading" button, and they're never hidden once

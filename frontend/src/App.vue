@@ -13,6 +13,7 @@ const navItems = [
   { to: "/locations", label: "Locations" },
   { to: "/service-providers", label: "Service Providers" },
   { to: "/budget", label: "Budget" },
+  { to: "/annual-review", label: "Annual Review" },
 ];
 
 const { forecast, loadForecast } = useForecast();

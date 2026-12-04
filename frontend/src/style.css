@@ -409,6 +409,23 @@ button.danger {
   }
 }
 
+/* Annual Review (PLAN.md §6): an editable grid on desktop/tablet, one sequential
+   card at a time on mobile — same CSS-only breakpoint swap as the Almanac
+   timeline above, reusing its .timeline-entry card styling directly. */
+.review-cards {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .review-table {
+    display: none;
+  }
+
+  .review-cards {
+    display: block;
+  }
+}
+
 table {
   width: 100%;
   border-collapse: collapse;

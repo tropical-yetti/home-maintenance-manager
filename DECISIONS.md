@@ -1157,6 +1157,50 @@ left for later.
   directly in the user's calendar app via the URL in the README, not
   something this app's own UI needs to surface.
 
+## 2026-12-03 — Annual Review Assistant (PLAN.md §6, Fase 4)
+
+Third Fase 4 slice, chosen over Active Notifications — the latter still
+needs an external-channel decision (Telegram/Discord/ntfy/e-mail) and
+credential storage before it can be scoped, so it stays deferred.
+
+- **No backend changes at all.** The existing `GET /api/assets` and
+  `PUT /api/assets/{id}` already expose and accept everything this slice
+  needs (`replacement_value`, `useful_life_months`); this is a
+  frontend-only batch-edit UI on top of them.
+- **Every save sends the full asset payload, not a partial patch.**
+  `routers/assets.py`'s `update_asset` does
+  `for field, value in payload.model_dump().items(): setattr(asset, field, value)`
+  against the complete `AssetUpdate` schema — there is no PATCH semantic.
+  The page's `saveAll()` therefore spreads the currently-loaded asset
+  object and overrides only the two edited fields, rather than sending a
+  `{replacement_value, useful_life_months}`-only body that would silently
+  null out every other column.
+- **Saves run sequentially (`for...of` + `await`), not via `Promise.all`.**
+  PLAN.md's own completion criterion for this feature is "sem conflitos de
+  gravação no SQLite"; a once-a-year batch action has no latency pressure
+  that would justify firing concurrent writes at the same SQLite file, so
+  the lowest-risk option (one write at a time) was chosen outright instead
+  of adding any new locking/retry logic.
+- **Only active assets are shown, including ones with no
+  `replacement_value`/`useful_life_months` set yet** — this is deliberately
+  also the UI for filling in missing data for the first time, not just
+  correcting existing values.
+- **No automatic inflation-adjustment helper** (e.g. "bump every
+  `replacement_value` by X%") — out of scope per PLAN.md's literal wording
+  for this task, which describes a manual review/edit pass, not an
+  automated repricing tool. Can be added later as a separate, explicitly
+  opt-in action if ever requested.
+- **Desktop/tablet grid vs. mobile sequential card reuses existing CSS
+  verbatim** — `.review-table`/`.review-cards` mirror the
+  `.timeline-table`/`.timeline-cards` breakpoint pattern byte-for-byte, and
+  the mobile card itself reuses `.timeline-entry`/`.timeline-entry-header`
+  directly rather than introducing new card styling.
+- **No migration** — no schema change, pure frontend slice.
+- **No live-browser verification this slice either** (same disclosed
+  limitation) — relied on `npm run test` (148/148, including 10 new tests
+  for this page) and `npm run build`. The PR description includes a manual
+  validation roteiro so this can be clicked through directly.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the
