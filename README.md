@@ -89,6 +89,17 @@ costs in the last 12 months over its replacement/purchase value).
 due for replacement — shown in the Assets table's Alert column and on the
 Asset Almanac page.
 
+`GET /api/calendar/feed.ics` (`PLAN.md` §6, Fase 4) is a subscribable
+iCalendar feed: one all-day event per active, time-cadenced
+`MaintenancePlan`'s current `next_due_at`, and one per active `Asset`'s
+`warranty_expiry_date`. Point Google Calendar ("Other calendars → From
+URL") or Apple Calendar ("File → New Calendar Subscription") at this URL
+to get it on a phone/tablet calendar. Each item is a single occurrence
+with a stable UID (not a recurring `RRULE`) — a plan's `next_due_at`
+shifts with each logged `WorkOrder` rather than following a fixed
+cadence, so a subsequent refetch just updates the same calendar entry to
+the new date instead of duplicating it.
+
 ### Frontend
 
 Requires Node.js (18+).
