@@ -100,6 +100,22 @@ shifts with each logged `WorkOrder` rather than following a fixed
 cadence, so a subsequent refetch just updates the same calendar entry to
 the new date instead of duplicating it.
 
+A weekly scheduled job (`PLAN.md` §6, Fase 4, via APScheduler, no new
+infra process — it runs in-process inside the FastAPI app) e-mails a
+summary of every `overdue`/`due_soon` maintenance plan and any supplies
+running low, reusing the same `/api/forecast` logic that powers the
+in-app badge. It's silent whenever there's nothing to report — no weekly
+"all clear" e-mail. Configure it via env vars: `SMTP_HOST`, `SMTP_PORT`
+(default `587`), `SMTP_USERNAME`/`SMTP_PASSWORD` (optional, skip if the
+server doesn't require auth), `SMTP_FROM`, `SMTP_TO`, `SMTP_USE_TLS`
+(default on). Nothing is sent if `SMTP_HOST`/`SMTP_TO` aren't set. The
+schedule itself defaults to every Monday at 08:00 server time —
+override with `NOTIFY_CRON_DAY_OF_WEEK`/`NOTIFY_CRON_HOUR`/
+`NOTIFY_CRON_MINUTE`, or set `NOTIFICATIONS_ENABLED=0` to disable the job
+entirely (e.g. when running more than one app worker, so the job doesn't
+fire once per worker). E-mail is the only channel today; a Telegram bot
+is planned as a second channel later (see `DECISIONS.md`).
+
 ### Frontend
 
 Requires Node.js (18+).

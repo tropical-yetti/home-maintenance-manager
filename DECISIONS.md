@@ -1201,6 +1201,76 @@ credential storage before it can be scoped, so it stays deferred.
   for this page) and `npm run build`. The PR description includes a manual
   validation roteiro so this can be clicked through directly.
 
+## 2026-12-04 — Weekly Active Notifications, e-mail channel first (PLAN.md §6, Fase 4)
+
+Final Fase 4 slice. PLAN.md names Telegram/Discord/ntfy or e-mail as
+options for the webhook/notification channel; the user chose e-mail
+(SMTP) for this slice, with Telegram explicitly planned as a second
+channel later — so the design leaves a seam for that without building it
+now.
+
+- **In-process APScheduler, not a separate worker/cron process.** The
+  app is a single self-hosted FastAPI process already (no existing
+  task-queue/worker infra) — `BackgroundScheduler` running inside the
+  same process via a `lifespan` handler in `main.py` is the simplest
+  option that satisfies "Tarefa agendada semanal" without adding a new
+  deployable component. A `NOTIFICATIONS_ENABLED=0` env var exists so a
+  multi-worker deployment can disable the job on all but one worker, to
+  avoid firing it N times.
+- **Reuses `GET /api/forecast`'s logic directly** (`routers/forecast.py`'s
+  `get_forecast(db)`, called as a plain function the same way
+  `budget.py`'s `get_budget_history` already reuses `get_budget_summary`)
+  rather than duplicating the overdue/due_soon/meter logic — the weekly
+  e-mail and the in-app badge must never disagree about what counts as
+  due.
+- **Silent when there's nothing to report.** `build_weekly_summary_text`
+  returns `None` when there are no overdue/due_soon plans and no missing
+  supplies, and the job sends nothing in that case — a weekly "all clear"
+  e-mail trains the user to ignore it, defeating the point of an active
+  notification.
+- **One small seam for the already-planned second channel, not a
+  generic plugin system.** `_send_email` is the one channel implemented
+  now; `send_weekly_notification` calls it directly. Adding Telegram
+  later means adding a `_send_telegram` function (its own env-var gate,
+  same "skip silently if unconfigured" shape) and calling it alongside
+  `_send_email` — no abstract `NotificationChannel` interface/registry
+  was built for a single current implementation, per the project's
+  standing "don't build for hypothetical future requirements" practice;
+  the user's stated plan to add Telegram is noted here so the shape stays
+  consistent when that happens.
+- **Credentials live in env vars only** (`SMTP_HOST`/`PORT`/`USERNAME`/
+  `PASSWORD`/`FROM`/`TO`/`USE_TLS`), never in the database or a config
+  file committed to the repo — same posture as every other
+  secret-shaped setting in this app (`DATABASE_URL`, `CORS_ORIGINS`).
+- **No new authentication/authorization** — this remains a self-hosted,
+  single-household, no-auth app; the scheduled job runs with the same
+  trust level as any other in-process code path, not a new privileged
+  surface.
+- **Pure functions over DB-coupled ones where it matters for testing.**
+  `build_weekly_summary_text` takes a plain list of forecast items (no DB
+  session) specifically so it can be unit-tested with hand-built
+  fixtures, independent of the shared-session test database every other
+  router test contends with (`QUARANTINE_START`-style tricks weren't
+  needed here as a result). `_send_email` is tested by monkeypatching
+  `smtplib.SMTP` — no real network call in the test suite.
+- **No migration** — no schema change; this slice adds a new module
+  (`app/notifications.py`), a dependency (`apscheduler`), and a
+  `lifespan` handler in `main.py`.
+- **Confirmed inert under pytest**: `tests/conftest.py` instantiates
+  `TestClient(app)` without a `with` block everywhere in this suite,
+  which per Starlette/FastAPI's `TestClient` never sends ASGI lifespan
+  events unless used as a context manager — so the scheduler never
+  starts during `pytest` regardless of `NOTIFICATIONS_ENABLED`, without
+  needing any test-only flag to suppress it.
+- **No live e-mail delivery verified this slice** — no SMTP server
+  available to test against end-to-end. Verified instead via: the full
+  automated test suite (`_send_email` tested via a mocked `smtplib.SMTP`,
+  asserting `starttls`/`login`/`send_message` calls and the TLS-disabled
+  path), and a manual throwaway-server boot (migrated DB,
+  `uvicorn app.main:app`) confirming the app starts and shuts down
+  cleanly with the scheduler enabled, and that `/api/health` and
+  `/api/forecast` keep responding normally.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the
