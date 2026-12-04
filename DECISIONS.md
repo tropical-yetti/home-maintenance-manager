@@ -1110,6 +1110,53 @@ one first.
   no Vue components, only build config and static assets).
 - **No migration** — frontend build tooling only.
 
+## 2026-12-04 — iCalendar feed (PLAN.md §6, Fase 4)
+
+Second Fase 4 slice, chosen over the Annual Review Assistant and Active
+Notifications — the latter needs an external-channel decision (Telegram/
+Discord/ntfy/e-mail) before it can even be scoped, so it was deliberately
+left for later.
+
+- **Hand-rolled ICS generation, no new dependency.** The feed only needs
+  simple all-day `VEVENT`s with a handful of fields — not recurring rules,
+  timezones, attendees, or any of the richer RFC 5545 surface a library
+  like `icalendar` exists for. Escaping (`_ics_escape`) and line folding
+  (`_fold_line`) are the two correctness-sensitive parts of the spec this
+  endpoint actually touches, both implemented directly and covered by
+  tests, rather than adding a dependency for a ~110-line file.
+- **One occurrence per item, not a recurring `VEVENT` with an `RRULE`.**
+  A `MaintenancePlan.next_due_at` shifts by exactly how early or late a
+  `WorkOrder` was actually logged, not by a fixed cadence from a single
+  anchor date — the same reasoning already applied to the budget
+  forecast's overdue-clamping behavior. Since Google/Apple Calendar
+  periodically re-poll a subscribed `.ics` URL, each refetch simply
+  reflects today's current `next_due_at`/`warranty_expiry_date` rather
+  than trying to predict a cadence that may not hold. UIDs are stable per
+  plan/asset (`maintenance-plan-{id}`, `asset-warranty-{id}`) specifically
+  so a refetch *updates* the same calendar entry instead of creating a
+  duplicate.
+- **Same exclusions as every other budget/forecast endpoint**: meter-only
+  plans and plans never performed have no `next_due_at` and are excluded
+  (not flagged — same structural-non-applicability reasoning as
+  `opex_prev`); both plans and warranty dates are scoped to active assets
+  only, consistent with every other forward-looking endpoint in this app.
+- **No new authentication.** This app has never had any auth layer
+  anywhere (self-hosted, LAN-only, single-household use, confirmed by
+  grepping for auth-related code before writing this slice) — the feed is
+  exactly as unauthenticated as every other endpoint, not a new gap
+  introduced by this one.
+- **Tests search the raw feed text for a specific `UID:` line** rather
+  than using a delta or an id-filtered list response — this endpoint
+  returns a flat text blob, not structured JSON, so there's no "look up my
+  item by id" available the way `budget/forecast`'s tests do; searching
+  for the exact stable `UID` string (which already encodes the item's own
+  id) is equally immune to the shared-session-DB contamination problem,
+  just adapted to a text format instead of JSON.
+- **No migration** — pure read-only projection over existing columns.
+- No frontend UI for this — subscribing is a one-time action done
+  directly in the user's calendar app via the URL in the README, not
+  something this app's own UI needs to surface.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the
