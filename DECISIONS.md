@@ -1271,6 +1271,72 @@ now.
   cleanly with the scheduler enabled, and that `/api/health` and
   `/api/forecast` keep responding normally.
 
+## 2026-12-04 — Fase 5 design system: port tokens, don't adopt Tailwind
+
+The user had an external AI UI tool produce a candidate design system
+("Meadow & Paper" — warm olive/amber palette, `Fraunces`/`Geologica`/
+`Red Hat Mono` type, pill shapes) as static Tailwind-CDN HTML mockups
+under `.ds/` (gitignored, not part of the repo — the mockups are
+reference models only and will be deleted once their styles are ported
+into the real Vue app).
+
+- **Decision: do not add Tailwind CSS as a build dependency.** The
+  mockups use Tailwind utility classes directly in markup, which would
+  make porting them nearly copy-paste — but the app already has a
+  working, small, single-file CSS-vars system
+  (`frontend/src/style.css`) with named component classes
+  (`.review-table`, `.budget-chart-bar`, `.stat-tile`, etc.) shared
+  across pages. Adopting Tailwind means a second styling paradigm
+  living alongside that system, plus a new build-pipeline dependency
+  (PostCSS/content-scanning config) — for an app that has deliberately
+  stayed dependency-light everywhere else in this project (hand-rolled
+  iCalendar generation, no chart library for the Budget page, etc.).
+  The DS's tokens (colors, type scale, spacing, radii, motion curves)
+  get ported in as more CSS custom properties instead, and each DS
+  component pattern (button, card, chip, input, drawer) gets translated
+  into a named CSS class by hand — a bounded, one-time cost, not an
+  ongoing one.
+  - **Tradeoffs weighed:**
+    - *Against adopting Tailwind* — no new build dependency; one
+      styling paradigm instead of two; the existing CSS-var convention
+      already gives most of a token system's consistency benefit; no
+      risk of inheriting the mockups' production-unsafe Tailwind Play
+      CDN usage into the real build.
+    - *Cost of not adopting it* — translating ~5-6 DS component
+      patterns from Tailwind utility markup into hand-written classes is
+      extra upfront work (one-time); no structural guardrail against an
+      off-scale spacing/color value creeping in later (relies on
+      self-discipline, same as today); slightly slower iteration for
+      one-off layout tweaks going forward (a new class/var vs. an
+      inline utility).
+  - On balance, judged not worth it for a small, single-maintainer,
+    slowly-growing app that already has a working convention.
+- **Two gaps found in the DS mockups must be preserved, adapted to the
+  new visual style, not dropped:**
+  - **No "overdue" status color appears anywhere in any of the 16
+    mockup files** (confirmed by grep — the `error`/`error-container`
+    tokens are declared in every file's Tailwind config but never
+    actually applied to an element). Overdue-wins-over-everything-else
+    is the app's core alerting behavior (`PLAN.md` §4.1) — this state
+    needs its own deliberate visual treatment under the new palette,
+    it wasn't handed over by the tool.
+  - **The Budget page mock replaces the existing validated 12-month
+    disbursement bar chart** (built with the dataviz skill: validated
+    palette, hover tooltips, table-view fallback) **with a flat list of
+    upcoming items.** The chart stays — it satisfies `PLAN.md` §4.2.B's
+    own completion criterion — restyled to the new palette, not
+    replaced by the simpler list.
+- **Other mismatches noted, left for explicit decisions when Fase 5
+  scoping actually starts** (not resolved yet): the mockups model only
+  two fixed breakpoints (no tablet variant, unlike the current
+  bottom-bar/drawer/top-bar three-tier nav) and use a hamburger →
+  right-drawer mobile nav instead of the current bottom tab bar; fonts
+  (`Fraunces`/`Geologica`/`Red Hat Mono`) and the Material Symbols icon
+  font are loaded from Google's CDN in the mockups, which the real PWA
+  build should self-host instead, since the service worker only
+  precaches local static assets; Assets become a card grid in the
+  mocks instead of the current sortable table.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the
