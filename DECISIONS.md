@@ -943,6 +943,52 @@ it, same framing the user used when picking this slice.
 - No frontend yet — the Budget page and the history endpoint remain
   separate, not-yet-scheduled Fase 3 slices.
 
+## 2026-12-04 — `GET /api/budget/history` (PLAN.md §4.2)
+
+Fourth and final backend Fase 3 slice, chosen over the Budget page itself —
+same "engine before UI" ordering as the previous two slices. Only the
+Budget page (frontend) remains for Fase 3.
+
+- **`realized` includes *all* assets, not just active ones** — a
+  deliberate asymmetry with every other budget endpoint in this router.
+  `capex_mensal`/`opex_prev`/`buffer_opex`/the forecast are all
+  forward-looking and scoped to active assets, but `realized` is a
+  historical record of money actually spent; a retired asset's past
+  work-order costs happened regardless of its current status and still
+  belong in "what did we actually spend this period".
+- **`estimated` uses *today's* recommended monthly rate, not a historical
+  one.** This app has no snapshot of what the asset/plan roster looked
+  like as of some past date, so reconstructing "what would the recommended
+  budget have been back then" isn't possible without a schema change. The
+  current rate (via `get_budget_summary`) scaled by the period's length is
+  the best available proxy — accurate for recent/stable periods, less so
+  for a period from years ago if the asset portfolio has changed a lot
+  since. Documented here rather than silently assumed.
+- **Period length uses a 30.44-day average month**
+  (`(period_end - period_start).days + 1) / 30.44`), not a calendar month
+  count — this lets `from`/`to` be any arbitrary date range (not
+  necessarily month-aligned) and still scale the monthly rate
+  proportionately, consistent with this app's general "approximate is
+  fine, rounds happen once" philosophy for budget math.
+- **`from`/`to` are required query params, no defaults.** Unlike
+  `forecast`'s `months` (which has an obvious forward-looking default of
+  12), there's no equally obvious default historical window — the caller
+  picks the period being analyzed.
+- **400 on `to < from`**, checked in the route handler (the one budget
+  endpoint that validates its own query params beyond FastAPI's built-in
+  `Query` constraints) — an inverted range has no sensible interpretation
+  worth silently coercing.
+- **Tests avoid the shared-session-DB contamination problem with a
+  "quarantined" date range** (all of 1999) for `realized`-focused
+  assertions, since no other test in the suite creates work orders dated
+  that far in the past — simpler than either the before/after delta
+  (`test_budget.py`) or per-id filtering (`test_budget_forecast.py`)
+  strategies used elsewhere, and unique per-test categories isolate the
+  `estimated` assertions (which necessarily reflect *today's* data, so
+  can't use the quarantine trick) from other tests' categories.
+- **No migration** — pure read-only aggregation over existing columns.
+- No frontend yet — the Budget page remains the one open Fase 3 item.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the

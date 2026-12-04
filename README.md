@@ -69,6 +69,16 @@ resets its cycle regardless of how overdue it was. Meter-only plans and
 plans never performed (no `next_due_at` yet) are excluded, same as the
 summary's `opex_prev`.
 
+`GET /api/budget/history?from=YYYY-MM-DD&to=YYYY-MM-DD` (`PLAN.md` §4.2)
+compares Realizado vs. Estimado by category over an arbitrary past period:
+`realized` sums every `WorkOrder.cost` in the range across *all* assets
+(including retired ones — the spend already happened), while `estimated`
+scales *today's* recommended monthly rate (same formula as the summary) by
+the period's length in average-length months, since there's no historical
+snapshot of past asset/plan configuration to compute against. `variance`
+is `realized - estimated` per category and overall. Returns 400 if `to` is
+before `from`.
+
 Each `Asset` also exposes four computed financial indicators (`PLAN.md`
 §4.3): `monthly_capex_provision` (the same replacement-reserve amount the
 budget summary sums), `tco` (purchase value + all its own work orders'

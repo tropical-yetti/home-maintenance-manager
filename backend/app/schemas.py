@@ -296,3 +296,25 @@ class BudgetForecastMonth(BaseModel):
     month: str  # "YYYY-MM"
     total: Decimal
     due: list[BudgetForecastPlanDue]
+
+
+class BudgetHistoryCategoryBreakdown(BaseModel):
+    category: str
+    realized: Decimal
+    estimated: Decimal
+    # realized - estimated: positive means the category spent more than the
+    # recommended monthly rate would project for this period's length.
+    variance: Decimal
+
+
+class BudgetHistory(BaseModel):
+    period_start: date
+    period_end: date
+    # Period length in average-length (30.44-day) months — how `estimated` scales
+    # the current recommended monthly rate to this period, since there's no
+    # historical snapshot of past asset/plan configuration to compute against.
+    months: Decimal
+    realized: Decimal
+    estimated: Decimal
+    variance: Decimal
+    by_category: list[BudgetHistoryCategoryBreakdown]

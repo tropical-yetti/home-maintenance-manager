@@ -3,7 +3,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from dateutil.relativedelta import relativedelta
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
@@ -12,6 +12,7 @@ from ..database import get_db
 router = APIRouter(prefix="/api/budget", tags=["budget"])
 
 CENTS = Decimal("0.01")
+AVG_MONTH_DAYS = Decimal("30.44")
 
 
 def _round(value: Decimal) -> Decimal:
@@ -160,6 +161,65 @@ def get_budget_forecast(db: Session, months: int) -> list[schemas.BudgetForecast
     ]
 
 
+def get_budget_history(db: Session, period_start: date, period_end: date) -> schemas.BudgetHistory:
+    """PLAN.md §4.2's third view: Realizado vs. Estimado by category over an arbitrary
+    past period. "Realizado" sums every WorkOrder's actual cost in the period, across
+    *all* assets (including retired ones) — unlike the forward-looking budget
+    endpoints, a retired asset's historical spend still happened and belongs in the
+    record. "Estimado" scales *today's* recommended monthly rate (capex + opex +
+    buffer, from get_budget_summary, active assets only) by the period's length —
+    there's no stored snapshot of past asset/plan configuration to compute an
+    estimate as of that time, so the current rate is used as the best available
+    proxy (documented limitation, see DECISIONS.md)."""
+    realized_by_category: dict[str, Decimal] = defaultdict(lambda: Decimal("0"))
+    work_orders_in_range = (
+        db.query(models.WorkOrder)
+        .join(models.Asset)
+        .filter(
+            models.WorkOrder.performed_at >= period_start,
+            models.WorkOrder.performed_at <= period_end,
+        )
+        .all()
+    )
+    for work_order in work_orders_in_range:
+        realized_by_category[work_order.asset.category] += work_order.cost
+
+    summary = get_budget_summary(db)
+    monthly_rate_by_category = {
+        breakdown.category: breakdown.capex_mensal + breakdown.opex_prev + breakdown.buffer_opex
+        for breakdown in summary.by_category
+    }
+
+    months = Decimal((period_end - period_start).days + 1) / AVG_MONTH_DAYS
+
+    categories = sorted(set(realized_by_category) | set(monthly_rate_by_category))
+    by_category = []
+    for category in categories:
+        realized = realized_by_category.get(category, Decimal("0"))
+        estimated = monthly_rate_by_category.get(category, Decimal("0")) * months
+        by_category.append(
+            schemas.BudgetHistoryCategoryBreakdown(
+                category=category,
+                realized=_round(realized),
+                estimated=_round(estimated),
+                variance=_round(realized - estimated),
+            )
+        )
+
+    total_realized = sum(realized_by_category.values(), Decimal("0"))
+    total_estimated = sum(monthly_rate_by_category.values(), Decimal("0")) * months
+
+    return schemas.BudgetHistory(
+        period_start=period_start,
+        period_end=period_end,
+        months=_round(months),
+        realized=_round(total_realized),
+        estimated=_round(total_estimated),
+        variance=_round(total_realized - total_estimated),
+        by_category=by_category,
+    )
+
+
 @router.get("/summary", response_model=schemas.BudgetSummary)
 def read_budget_summary(db: Session = Depends(get_db)):
     return get_budget_summary(db)
@@ -168,3 +228,14 @@ def read_budget_summary(db: Session = Depends(get_db)):
 @router.get("/forecast", response_model=list[schemas.BudgetForecastMonth])
 def read_budget_forecast(months: int = Query(12, ge=1, le=60), db: Session = Depends(get_db)):
     return get_budget_forecast(db, months)
+
+
+@router.get("/history", response_model=schemas.BudgetHistory)
+def read_budget_history(
+    from_: date = Query(..., alias="from"),
+    to: date = Query(...),
+    db: Session = Depends(get_db),
+):
+    if to < from_:
+        raise HTTPException(status_code=400, detail="'to' must not be before 'from'")
+    return get_budget_history(db, from_, to)
