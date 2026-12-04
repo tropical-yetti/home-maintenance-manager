@@ -25,6 +25,7 @@ function testRouter() {
       { path: "/work-orders", component: Stub },
       { path: "/locations", component: Stub },
       { path: "/service-providers", component: Stub },
+      { path: "/budget", component: Stub },
     ],
   });
 }
@@ -89,9 +90,9 @@ describe("App", () => {
     const wrapper = mount(App, { global: { plugins: [router] } });
     await router.isReady();
 
-    expect(wrapper.find(".top-nav").findAll(".nav-link")).toHaveLength(7);
-    expect(wrapper.find(".drawer").findAll(".nav-link")).toHaveLength(7);
-    expect(wrapper.find(".bottom-nav").findAll(".nav-link")).toHaveLength(7);
+    expect(wrapper.find(".top-nav").findAll(".nav-link")).toHaveLength(8);
+    expect(wrapper.find(".drawer").findAll(".nav-link")).toHaveLength(8);
+    expect(wrapper.find(".bottom-nav").findAll(".nav-link")).toHaveLength(8);
   });
 
   it("the drawer starts closed, opens on toggle, and closes on overlay click", async () => {

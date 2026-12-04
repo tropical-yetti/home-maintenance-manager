@@ -989,6 +989,60 @@ Budget page (frontend) remains for Fase 3.
 - **No migration** — pure read-only aggregation over existing columns.
 - No frontend yet — the Budget page remains the one open Fase 3 item.
 
+## 2026-12-04 — Budget page (PLAN.md §4.2/§6), completing Fase 3
+
+The last Fase 3 slice: a frontend page consuming the three backend
+endpoints built across the previous four slices.
+
+- **No chart library added.** PLAN.md §5.2 suggests Chart.js/ApexCharts as
+  *examples* ("ex:"), not a requirement, and this project has never had a
+  charting dependency. A single 12-bar column chart doesn't justify
+  introducing one — it's built as plain HTML/CSS (flexbox bars, height set
+  via inline `%`, no SVG/canvas), following the dataviz skill's form/color/
+  interaction guidance directly rather than through a library: one hue
+  (`--accent`, validated against the white surface via
+  `validate_palette.js` — passes all checks), a direct label on only the
+  tallest bar ("label selectively, never every point"), a hover/focus
+  tooltip per bar (keyboard-reachable via `tabindex`, not mouse-only), and
+  a plain-table fallback toggle so every value stays reachable without
+  hovering at all (the accessibility floor the skill requires regardless
+  of whether a charting library is used).
+- **Tooltip shows which plans are due, not just the total.** PLAN.md's own
+  stated purpose for the forecast endpoint is "identificando meses com
+  acúmulo de vencimentos" — a bar's height alone shows *that* a month is
+  expensive, not *why*; the tooltip (and the table-view fallback) names
+  the actual asset/plan pairs behind that total, which is the whole point
+  of building a per-occurrence endpoint instead of a bare monthly sum back
+  in the forecast slice.
+- **"Fundo de Reposição" = `capex_mensal`; "Fundo de Manutenção" =
+  `opex_prev + buffer_opex` combined**, matching PLAN.md §4.2's own
+  two-fund split literally (not three separate numbers) — the preventive/
+  corrective-buffer breakdown is still shown as secondary text under the
+  Maintenance fund tile, so no precision is lost, just de-emphasized
+  relative to the two-fund headline.
+- **"Sem estimativa" items get their own warning banner** (reusing the
+  amber `--due-soon` color family via a new `.warning-banner`, modeled on
+  the existing red `.error-banner`), listing `assets_without_estimate`/
+  `plans_without_estimate` by name — directly satisfying Fase 3's
+  completion criterion ("itens sem estimativa devidamente sinalizados na
+  UI"), which no earlier slice's frontend work had surfaced yet since
+  `budget/summary` had no UI consumer until now.
+- **`budget/history` has no UI on this page.** PLAN.md §6's three Budget
+  page bullets (recommended-contribution card, 12-month chart, per-asset
+  TCO/fatigue indicators) don't mention it, and the per-asset indicators
+  bullet was already satisfied by the Assets table/Almanac page back in
+  the TCO/fatigue slice — re-showing them here would be duplication, not
+  a gap. `history` stays API-only until a concrete UI need for it shows up.
+- **No live-browser verification this slice** (same disclosed limitation
+  as every prior frontend-touching slice — no Playwright or browser tool
+  available in this environment) — relied on `npm run test` (10 new tests
+  in `BudgetPage.test.js`, covering the fund split, by-category table, the
+  warning banner, empty states, per-bar accessible labels, the
+  single-max-bar direct label, and the table-view toggle) plus `npm run
+  build` to confirm it compiles, and fixed `App.test.js`'s hardcoded
+  nav-link count (7 → 8) for the new `/budget` entry.
+- **No migration** — pure frontend slice, no schema change.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the

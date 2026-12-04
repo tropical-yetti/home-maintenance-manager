@@ -110,6 +110,18 @@ The navigation shell adapts to three breakpoints (`PLAN.md` §5.1): a fixed
 bottom nav bar on mobile (<768px), a toggleable drawer on tablet
 (768–1024px), and the full top bar on desktop (>1024px).
 
+The **Budget** page (`/budget`, `PLAN.md` §4.2/§6) consumes `budget/summary`
+and `budget/forecast`: a recommended-monthly-contribution card split into
+Replacement fund (CAPEX) and Maintenance fund (OPEX + buffer), a
+by-category breakdown table, a warning banner naming any asset/plan
+excluded for lack of an estimate, and a single-color column chart of the
+next 12 months' projected disbursements (hover/focus a bar for the exact
+amount and which plans are due that month; a "Show as table" toggle
+exposes the same data without hovering). No chart library — a plain
+CSS/SVG-free column chart, since one widget doesn't justify a new
+dependency. `budget/history` has no UI consumption yet (see
+`DECISIONS.md`).
+
 The Asset form (`/assets`) shows the odometer/meter fields by default only
 for category `vehicle` — other categories can still reveal them on demand
 via a "+ Track a meter reading" button, and they're never hidden once
