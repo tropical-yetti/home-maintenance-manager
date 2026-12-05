@@ -113,6 +113,15 @@ slide-over drawer instead of an inline form — the first page in this
 redesign to adopt that pattern; `.form-drawer`/`.form-drawer-overlay` are
 meant for reuse by later page redesigns with their own forms.
 
+The **Supplies** page (`/supplies`, `PLAN.md` §6, Fase 5) gets the same
+drawer-form + card-grid treatment, with a 3-stat strip (tracked items /
+out of stock / linked to plans — the last read from
+`GET /api/maintenance-plan-supplies`, which otherwise has no frontend
+consumer), stock-status filter chips (out of stock / in stock /
+untracked), a free-text search, a sort control, and a quick +/- stepper
+on each card that adjusts `quantity_in_stock` immediately via `PUT`
+without opening the edit drawer.
+
 `GET /api/calendar/feed.ics` (`PLAN.md` §6, Fase 4) is a subscribable
 iCalendar feed: one all-day event per active, time-cadenced
 `MaintenancePlan`'s current `next_due_at`, and one per active `Asset`'s
