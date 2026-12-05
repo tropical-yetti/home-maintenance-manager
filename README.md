@@ -149,6 +149,17 @@ redesigned pages; the form itself (name, optional parent) is unchanged. No
 filter/search/sort toolbar — the mockup doesn't have one for this page,
 and a flat list control doesn't fit a hierarchical card layout.
 
+The **Service Providers** page (`/service-providers`, `PLAN.md` §6, Fase
+5) replaces its previous always-visible form + table with a page header
+and "+ Add service provider" button, and a 2-column card grid (reusing
+Maintenance Plans' card CSS as-is). Each card's badge shows a real job
+count ("N jobs", or "On call" when there are none) computed from
+`GET /api/work-orders`, not a stored field. No stat strip and no filter/
+search/sort toolbar — the mockup has neither for this page. Creating/
+editing opens the same right-side slide-over drawer as the other
+redesigned pages; the form itself (name, specialty, phone, email, notes)
+is unchanged.
+
 `GET /api/calendar/feed.ics` (`PLAN.md` §6, Fase 4) is a subscribable
 iCalendar feed: one all-day event per active, time-cadenced
 `MaintenancePlan`'s current `next_due_at`, and one per active `Asset`'s

@@ -25,8 +25,22 @@ function formInputs(wrapper) {
   return wrapper.find("form").findAll("input");
 }
 
-async function mountWithData(providers = []) {
-  api.get.mockResolvedValue(providers);
+// Cards aren't looked up by position — find by the provider's own name.
+function cardByName(wrapper, name) {
+  return wrapper.findAll(".plan-card").find((c) => c.find("h3").text() === name);
+}
+
+// The form only renders once the drawer is open — either via the "+ Add
+// service provider" button or by editing an existing card.
+async function openNewProviderForm(wrapper) {
+  await wrapper.find(".page-header button").trigger("click");
+}
+
+async function mountWithData(providers = [], workOrders = []) {
+  api.get.mockImplementation((path) => {
+    if (path === "/service-providers") return Promise.resolve(providers);
+    return Promise.resolve(workOrders);
+  });
   const wrapper = mount(ServiceProvidersPage);
   await flushPromises();
   return wrapper;
@@ -44,21 +58,37 @@ describe("ServiceProvidersPage", () => {
     expect(wrapper.text()).toContain("No service providers yet.");
   });
 
-  it("lists service providers, falling back to '—' for missing fields", async () => {
+  it("lists service providers, omitting missing optional fields", async () => {
     const wrapper = await mountWithData([
       sampleProvider(),
       sampleProvider({ id: 2, name: "Handyman", specialty: null, phone: null, email: null }),
     ]);
 
-    const rows = wrapper.findAll("tbody tr");
-    expect(rows[0].text()).toContain("Refrigeration");
-    expect(rows[0].text()).toContain("555-1234");
-    expect(rows[1].text()).toContain("—");
+    const first = cardByName(wrapper, "João's Repairs");
+    expect(first.text()).toContain("Refrigeration");
+    expect(first.text()).toContain("555-1234");
+
+    const second = cardByName(wrapper, "Handyman");
+    expect(second.text()).toContain("No contact info");
+  });
+
+  it("shows a real job count badge, or 'On call' when there are none", async () => {
+    const wrapper = await mountWithData(
+      [sampleProvider(), sampleProvider({ id: 2, name: "Handyman" })],
+      [
+        { id: 1, provider_id: 1 },
+        { id: 2, provider_id: 1 },
+      ]
+    );
+
+    expect(cardByName(wrapper, "João's Repairs").find(".badge-neutral").text()).toBe("2 jobs");
+    expect(cardByName(wrapper, "Handyman").find(".badge-neutral").text()).toBe("On call");
   });
 
   it("creates a provider, nulling empty optional fields", async () => {
     const wrapper = await mountWithData([]);
     api.post.mockResolvedValue({});
+    await openNewProviderForm(wrapper);
 
     await formInputs(wrapper)[0].setValue("João's Repairs");
     await wrapper.find("form").trigger("submit.prevent");
@@ -76,6 +106,7 @@ describe("ServiceProvidersPage", () => {
   it("creates a provider with every field filled in", async () => {
     const wrapper = await mountWithData([]);
     api.post.mockResolvedValue({});
+    await openNewProviderForm(wrapper);
 
     const inputs = formInputs(wrapper);
     await inputs[0].setValue("João's Repairs");
@@ -98,7 +129,10 @@ describe("ServiceProvidersPage", () => {
   it("entering edit mode pre-fills every field", async () => {
     const wrapper = await mountWithData([sampleProvider()]);
 
-    await wrapper.find("tbody button").trigger("click"); // Edit
+    await cardByName(wrapper, "João's Repairs")
+      .findAll("button")
+      .find((b) => b.text() === "Edit")
+      .trigger("click");
 
     const inputs = formInputs(wrapper);
     expect(inputs[0].element.value).toBe("João's Repairs");
@@ -111,7 +145,10 @@ describe("ServiceProvidersPage", () => {
     const wrapper = await mountWithData([sampleProvider()]);
     api.put.mockResolvedValue({});
 
-    await wrapper.find("tbody button").trigger("click"); // Edit
+    await cardByName(wrapper, "João's Repairs")
+      .findAll("button")
+      .find((b) => b.text() === "Edit")
+      .trigger("click");
     await formInputs(wrapper)[0].setValue("João's Repairs LLC");
     await wrapper.find("form").trigger("submit.prevent");
     await flushPromises();
@@ -126,7 +163,9 @@ describe("ServiceProvidersPage", () => {
     const wrapper = await mountWithData([sampleProvider()]);
     api.del.mockResolvedValue(null);
 
-    const deleteButton = wrapper.findAll("tbody button").find((b) => b.text() === "Delete");
+    const deleteButton = cardByName(wrapper, "João's Repairs")
+      .findAll("button")
+      .find((b) => b.text() === "Delete");
     await deleteButton.trigger("click");
     await flushPromises();
 
@@ -136,6 +175,7 @@ describe("ServiceProvidersPage", () => {
   it("shows an error banner when the create request fails", async () => {
     const wrapper = await mountWithData([]);
     api.post.mockRejectedValue(new Error("Name already exists"));
+    await openNewProviderForm(wrapper);
 
     await formInputs(wrapper)[0].setValue("João's Repairs");
     await wrapper.find("form").trigger("submit.prevent");
