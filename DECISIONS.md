@@ -1497,6 +1497,60 @@ into two (`top-nav`/`drawer`).
   and `npm run build`, plus a manual read of the merged breakpoint CSS.
 - **No migration** — frontend-only, no backend changes.
 
+## 2026-12-05 — Fase 5 Tarefa 3: redesign Assets as a card grid
+
+Third Fase 5 slice. Replaces the Assets page's plain table with a card
+grid (per the DS mockup's `assets.html`), plus category filter chips,
+free-text search, and a sort control — all new, no prior equivalent on
+this page.
+
+- **Client-side only, no new endpoint.** Filtering/search/sort all run
+  over the existing `GET /api/assets` response in a single computed
+  property (`visibleAssets`) — no pagination, no query params, consistent
+  with the dataset size this app targets (a household's own assets, not
+  thousands of rows).
+- **Create/edit form left untouched.** The DS mockup replaces it with a
+  slide-over drawer with a simplified field set (name/brand/model/
+  category/location, value/warranty/manuals behind a `<details>`) — but
+  `PLAN.md`'s Tarefa 3 only asks for "grid de cards, chips de filtro,
+  busca e ordenação" for the listing itself, not a form redesign. The
+  existing form already covers more ground than the mock's (parent
+  asset, meter/odometer fields, residual value, two manual slots) and
+  adopting the drawer pattern would be a real scope increase with its own
+  tradeoffs (a `<dialog>`-based slide-over vs. the always-visible card
+  used for every other form in this app) — left as explicitly out of
+  scope for this slice.
+- **Category chips reuse the app's real five categories** (`appliance`,
+  `building`, `vehicle`, `it_equipment`, `other`) — the DS mock's chips
+  name a different, mockup-only category set (`appliance`, `hvac`,
+  `electronics`, `outdoor`) that doesn't exist in this app's data model.
+- **Status badge (header) vs. alert badge (body) are two different,
+  independently-rendered `.status-badge` elements on the same card** —
+  one for the asset's own lifecycle `status` field (active/in
+  maintenance/retired, mapped to the existing ok/due_soon/unscheduled
+  status colors) and one for the pre-existing, PLAN.md §4.3
+  `replacement_alert` computed field (warning/critical). The alert badge
+  additionally carries a dedicated `.alert-badge` class so tests (and any
+  future styling) can target it unambiguously — `.status-badge` alone now
+  matches two different things per card.
+- **Sort defaults to name, ascending** — arbitrary but predictable;
+  "% life used" and "replacement value" both read from fields that are
+  frequently `null` (optional on every asset), and `null`s always sort
+  last regardless of direction so an all-null sort key degrades to the
+  original order rather than looking broken.
+- **Existing tests were rewritten to look cards up by name** (a new
+  `cardByName` test helper) instead of by table-row position — the sort
+  control makes list order a dynamic, user-controlled thing now, so
+  position-based assertions would have been accidentally coupled to
+  whatever the current default sort happens to be. New tests cover the
+  category chips, search, and sort+direction-toggle behavior.
+- **No live-browser visual verification**, same disclosed limitation as
+  every prior frontend-only slice — verified via `npm run test`
+  (152/152) and `npm run build`, plus a manual read of the new grid CSS
+  (including its own `1024px`/`767px` column-count breakpoints, unrelated
+  to the nav breakpoint from the previous slice).
+- **No migration** — frontend-only, no backend changes.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the

@@ -86,8 +86,16 @@ costs), `pct_life_used` (% of `useful_life_months` elapsed since
 `purchase_date`, can exceed 100), and `fatigue_index` (its own corrective
 costs in the last 12 months over its replacement/purchase value).
 `replacement_alert` is `"warning"` or `"critical"` when the asset looks
-due for replacement — shown in the Assets table's Alert column and on the
-Asset Almanac page.
+due for replacement — shown as a badge on the Assets page's cards and on
+the Asset Almanac page.
+
+The **Assets** page (`/assets`, `PLAN.md` §6, Fase 5) lists assets as a
+card grid (replacing the previous plain table), with category filter
+chips, a free-text search (name/brand/model/location), and a sort control
+(name / category / replacement value / warranty expiry / % life used)
+with its own ascending/descending toggle — all client-side over the same
+`GET /api/assets` response, no new endpoint. The create/edit form is
+unchanged.
 
 `GET /api/calendar/feed.ics` (`PLAN.md` §6, Fase 4) is a subscribable
 iCalendar feed: one all-day event per active, time-cadenced

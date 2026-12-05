@@ -55,6 +55,20 @@ function formSelects(wrapper) {
   return wrapper.find("form").findAll("select");
 }
 
+// Cards aren't in a fixed order (the toolbar's sort control can reorder them), so
+// tests look a card up by its name rather than assuming a position.
+function cardByName(wrapper, name) {
+  return wrapper.findAll(".asset-card").find((c) => c.find("h3").text() === name);
+}
+
+function editButton(card) {
+  return card.findAll("button").find((b) => b.text() === "Edit");
+}
+
+function deleteButton(card) {
+  return card.findAll("button").find((b) => b.text() === "Delete");
+}
+
 function setFileInput(input, file) {
   Object.defineProperty(input.element, "files", { value: [file], configurable: true });
   return input.trigger("change");
@@ -108,10 +122,8 @@ describe("AssetsPage", () => {
       sampleAsset({ id: 2, name: "Rug", brand: null, model: null, description: null }),
     ]);
 
-    const rows = wrapper.findAll("tbody tr");
-    expect(rows[0].text()).toContain("Consul / Facilite");
-    expect(rows[1].text()).toContain("Rug");
-    expect(rows[1].text()).toContain("—");
+    expect(cardByName(wrapper, "Washing Machine").text()).toContain("Consul / Facilite");
+    expect(cardByName(wrapper, "Rug").text()).toContain("—");
   });
 
   it("lists assets showing category/status and location, falling back to '—'", async () => {
@@ -123,17 +135,21 @@ describe("AssetsPage", () => {
       [{ id: 5, name: "Garage" }]
     );
 
-    const rows = wrapper.findAll("tbody tr");
-    expect(rows[0].text()).toContain("vehicle • in_maintenance");
-    expect(rows[0].text()).toContain("Garage");
-    expect(rows[1].text()).toContain("appliance • active");
-    expect(rows[1].text()).toContain("—");
+    const washingMachine = cardByName(wrapper, "Washing Machine");
+    expect(washingMachine.text()).toContain("Garage");
+    expect(washingMachine.text()).toContain("vehicle");
+    expect(washingMachine.text()).toContain("In maintenance");
+
+    const rug = cardByName(wrapper, "Rug");
+    expect(rug.text()).toContain("—");
+    expect(rug.text()).toContain("appliance");
+    expect(rug.text()).toContain("Active");
   });
 
-  it("links each row to its asset's almanac page", async () => {
+  it("links each asset card to its almanac page", async () => {
     const wrapper = await mountWithAssets([sampleAsset({ id: 7 })]);
 
-    const link = wrapper.find("tbody a");
+    const link = cardByName(wrapper, "Washing Machine").find("a");
     expect(link.text()).toBe("Almanac");
     expect(link.attributes("href")).toBe("/assets/7/almanac");
   });
@@ -183,7 +199,7 @@ describe("AssetsPage", () => {
       sampleAsset({ id: 2, name: "Tire set" }),
     ]);
 
-    await wrapper.findAll("tbody button")[0].trigger("click"); // Edit the first row (id 1)
+    await editButton(cardByName(wrapper, "Car")).trigger("click");
 
     const parentSelect = formSelects(wrapper)[3];
     const optionTexts = parentSelect.findAll("option").map((o) => o.text());
@@ -275,7 +291,7 @@ describe("AssetsPage", () => {
       sampleAsset({ category: "appliance", current_meter: 500, meter_unit: "hours" }),
     ]);
 
-    await wrapper.find("tbody button").trigger("click"); // Edit
+    await editButton(cardByName(wrapper, "Washing Machine")).trigger("click");
 
     expect(wrapper.text()).toContain("Current meter reading");
     const inputs = formInputs(wrapper);
@@ -314,31 +330,32 @@ describe("AssetsPage", () => {
       sampleAsset({ id: 2, name: "Rug" }),
     ]);
 
-    const rows = wrapper.findAll("tbody tr");
-    expect(rows[0].text()).toContain("Warranty until 2027-06-01");
-    expect(rows[0].text()).toContain("Replacement 1200.00");
-    expect(rows[0].text()).toContain("Residual 50.00");
-    expect(rows[1].text()).toContain("—");
-    expect(rows[1].text()).not.toContain("Residual 0.00");
+    const washingMachine = cardByName(wrapper, "Washing Machine");
+    expect(washingMachine.text()).toContain("Warranty until 2027-06-01");
+    expect(washingMachine.text()).toContain("Replacement 1200.00");
+    expect(washingMachine.text()).toContain("Residual 50.00");
+
+    const rug = cardByName(wrapper, "Rug");
+    expect(rug.text()).toContain("—");
+    expect(rug.text()).not.toContain("Residual 0.00");
   });
 
-  it("shows a warning or critical badge in the Alert column based on replacement_alert", async () => {
+  it("shows a warning or critical alert badge based on replacement_alert", async () => {
     const wrapper = await mountWithAssets([
       sampleAsset({ replacement_alert: "warning" }),
       sampleAsset({ id: 2, name: "Rug", replacement_alert: "critical" }),
       sampleAsset({ id: 3, name: "Lamp" }),
     ]);
 
-    const rows = wrapper.findAll("tbody tr");
-    const warningBadge = rows[0].find(".status-badge");
+    const warningBadge = cardByName(wrapper, "Washing Machine").find(".alert-badge");
     expect(warningBadge.text()).toBe("Warning");
     expect(warningBadge.classes()).toContain("status-due_soon");
 
-    const criticalBadge = rows[1].find(".status-badge");
+    const criticalBadge = cardByName(wrapper, "Rug").find(".alert-badge");
     expect(criticalBadge.text()).toBe("Critical");
     expect(criticalBadge.classes()).toContain("status-overdue");
 
-    expect(rows[2].find(".status-badge").exists()).toBe(false);
+    expect(cardByName(wrapper, "Lamp").find(".alert-badge").exists()).toBe(false);
   });
 
   it("entering edit mode pre-fills the warranty/replacement/residual fields", async () => {
@@ -350,7 +367,7 @@ describe("AssetsPage", () => {
       }),
     ]);
 
-    await wrapper.find("tbody button").trigger("click"); // Edit
+    await editButton(cardByName(wrapper, "Washing Machine")).trigger("click");
 
     const inputs = formInputs(wrapper);
     expect(inputs[6].element.value).toBe("2027-06-01");
@@ -367,7 +384,7 @@ describe("AssetsPage", () => {
       [{ id: 5, name: "Garage" }]
     );
 
-    await wrapper.findAll("tbody button")[2].trigger("click"); // Edit the second row (id 2, "Tire set")
+    await editButton(cardByName(wrapper, "Tire set")).trigger("click");
 
     const selects = formSelects(wrapper);
     expect(selects[0].element.value).toBe("appliance");
@@ -384,11 +401,11 @@ describe("AssetsPage", () => {
       sampleAsset({ id: 2, name: "Rug" }),
     ]);
 
-    const rows = wrapper.findAll("tbody tr");
-    expect(rows[0].text()).toContain("3499.90");
-    expect(rows[0].text()).toContain("2024-03-15");
-    expect(rows[0].text()).toContain("120mo");
-    expect(rows[1].text()).toContain("—");
+    const washingMachine = cardByName(wrapper, "Washing Machine");
+    expect(washingMachine.text()).toContain("3499.90");
+    expect(washingMachine.text()).toContain("2024-03-15");
+    expect(washingMachine.text()).toContain("120mo");
+    expect(cardByName(wrapper, "Rug").text()).toContain("—");
   });
 
   it("entering edit mode pre-fills the purchase fields", async () => {
@@ -400,7 +417,7 @@ describe("AssetsPage", () => {
       }),
     ]);
 
-    await wrapper.find("tbody button").trigger("click"); // Edit
+    await editButton(cardByName(wrapper, "Washing Machine")).trigger("click");
 
     const inputs = formInputs(wrapper);
     expect(inputs[3].element.value).toBe("3499.9");
@@ -413,7 +430,7 @@ describe("AssetsPage", () => {
       sampleAsset({ instruction_manual_original_name: "manual.pdf" }),
     ]);
 
-    await wrapper.find("tbody button").trigger("click"); // Edit is the first button in the row
+    await editButton(cardByName(wrapper, "Washing Machine")).trigger("click");
 
     const inputs = formInputs(wrapper);
     expect(inputs[0].element.value).toBe("Washing Machine");
@@ -427,7 +444,7 @@ describe("AssetsPage", () => {
     const wrapper = await mountWithAssets([sampleAsset()]);
     api.put.mockResolvedValue({});
 
-    await wrapper.find("tbody button").trigger("click"); // Edit
+    await editButton(cardByName(wrapper, "Washing Machine")).trigger("click");
     await formInputs(wrapper)[0].setValue("Washing Machine XL");
     await wrapper.find("form").trigger("submit.prevent");
     await flushPromises();
@@ -448,7 +465,7 @@ describe("AssetsPage", () => {
     ]);
     api.del.mockResolvedValue({});
 
-    await wrapper.find("tbody button").trigger("click"); // Edit
+    await editButton(cardByName(wrapper, "Washing Machine")).trigger("click");
     await wrapper.find("button.danger").trigger("click"); // Remove (instruction manual)
     await flushPromises();
 
@@ -459,8 +476,7 @@ describe("AssetsPage", () => {
     const wrapper = await mountWithAssets([sampleAsset()]);
     api.del.mockResolvedValue(null);
 
-    const deleteButton = wrapper.findAll("tbody button").find((b) => b.text() === "Delete");
-    await deleteButton.trigger("click");
+    await deleteButton(cardByName(wrapper, "Washing Machine")).trigger("click");
     await flushPromises();
 
     expect(window.confirm).toHaveBeenCalled();
@@ -471,11 +487,60 @@ describe("AssetsPage", () => {
     window.confirm = vi.fn(() => false);
     const wrapper = await mountWithAssets([sampleAsset()]);
 
-    const deleteButton = wrapper.findAll("tbody button").find((b) => b.text() === "Delete");
-    await deleteButton.trigger("click");
+    await deleteButton(cardByName(wrapper, "Washing Machine")).trigger("click");
     await flushPromises();
 
     expect(api.del).not.toHaveBeenCalled();
+  });
+
+  it("filters the card grid by category chip", async () => {
+    const wrapper = await mountWithAssets([
+      sampleAsset({ category: "vehicle" }),
+      sampleAsset({ id: 2, name: "Rug", category: "appliance" }),
+    ]);
+
+    const vehicleChip = wrapper.findAll(".filter-chip").find((c) => c.text().startsWith("vehicle"));
+    await vehicleChip.trigger("click");
+
+    const names = wrapper.findAll(".asset-card h3").map((h) => h.text());
+    expect(names).toEqual(["Washing Machine"]);
+    expect(vehicleChip.attributes("aria-pressed")).toBe("true");
+  });
+
+  it("filters the card grid by a free-text search query", async () => {
+    const wrapper = await mountWithAssets(
+      [sampleAsset({ location_id: 5 }), sampleAsset({ id: 2, name: "Rug", brand: null, model: null })],
+      [{ id: 5, name: "Garage" }]
+    );
+
+    await wrapper.find('input[type="search"]').setValue("garage");
+
+    const names = wrapper.findAll(".asset-card h3").map((h) => h.text());
+    expect(names).toEqual(["Washing Machine"]);
+  });
+
+  it("shows a 'no match' message, distinct from the zero-assets message, when a filter matches nothing", async () => {
+    const wrapper = await mountWithAssets([sampleAsset()]);
+
+    await wrapper.find('input[type="search"]').setValue("nonexistent");
+
+    expect(wrapper.text()).toContain("No assets match your filters.");
+    expect(wrapper.text()).not.toContain("No assets yet.");
+  });
+
+  it("sorts the card grid by the selected field and direction", async () => {
+    const wrapper = await mountWithAssets([
+      sampleAsset({ replacement_value: "100.00" }),
+      sampleAsset({ id: 2, name: "Rug", replacement_value: "500.00" }),
+    ]);
+
+    await wrapper.find("#asset-sort").setValue("replacement_value");
+
+    expect(wrapper.findAll(".asset-card h3").map((h) => h.text())).toEqual(["Washing Machine", "Rug"]);
+
+    await wrapper.find(".sort-direction-toggle").trigger("click");
+
+    expect(wrapper.findAll(".asset-card h3").map((h) => h.text())).toEqual(["Rug", "Washing Machine"]);
   });
 
   it("shows an error banner when creating fails", async () => {
