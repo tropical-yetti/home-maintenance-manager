@@ -1907,6 +1907,45 @@ data-completeness notice, the 3-stat contribution row) is adopted.
   (164/164) and `npm run build`.
 - **No migration** — frontend-only, no backend changes.
 
+## 2026-12-05 — Fase 5 Tarefa 4: redesign Annual Review, closing out Tarefa 4
+
+Eighth and final page redesign under the "full DS parity" scope — and
+the one page in `PLAN.md` §6's Tarefa 4 list with **no DS mockup of its
+own**: `.ds/` has exactly 16 files (8 pages × desktop/mobile), and
+Annual Review isn't one of them, nor does it appear in any mockup's nav
+bar. It was added in Fase 4, after the mockup set was generated, so
+there was never a reference to match beyond what Tarefa 4's own wording
+already says to build on: "sobre os tokens/componentes já portados."
+
+- **Change is layout-only**: a `.page-header` (h1 + subtitle) now wraps
+  the page, with the "Save changes (N)" button moved into it as the
+  header's trailing action — the same convention every other
+  redesigned page in this Tarefa uses for its primary action button.
+  The inner `.card`'s own "Annual review" `<h2>` was removed as
+  redundant once the page has a real `<h1>`.
+- **The actual review mechanics are untouched**: the editable table on
+  desktop/tablet, the sequential one-asset-at-a-time card on mobile,
+  the full-payload `PUT` per changed asset, the sequential (not
+  parallel) save order — none of it needed a mockup to validate, and
+  none of it was touched.
+- **No stat strip, no card grid, no drawer** — inventing any of those
+  without a mockup to justify the specific shape would be fabricating
+  DS intent, the same thing this Tarefa has avoided doing with *data*
+  on every other page, just applied to *layout* this time.
+- **Existing tests needed no changes** — the Save button kept its
+  `button.primary` selector (still the only one on the page), and every
+  other assertion was already scoped to `.review-table`/`.review-cards`
+  rather than page chrome.
+- **No live-browser visual verification**, same disclosed limitation as
+  every prior frontend-only slice — verified via `npm run test`
+  (164/164) and `npm run build`.
+- **No migration** — frontend-only, no backend changes.
+
+This closes out `PLAN.md` §6, Fase 5, Tarefa 4 (all eight remaining
+pages redesigned, each its own PR against `dev`). Tarefa 5 (dark mode),
+6 (i18n), 7 (data export), and 8 (accessibility review) remain, in that
+order, per the roadmap decision above.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the
