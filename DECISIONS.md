@@ -1992,6 +1992,63 @@ the same underlying gap.
   (167/167) and `npm run build`.
 - **No migration** — frontend-only, no backend changes.
 
+## 2026-12-05 — Fase 5: redesign the Asset Almanac
+
+Raised by the user after the Assets retrofit: the Almanac (plain h2
+cards + table) looked incoherent next to the redesigned pages. Before
+redesigning, we weighed three interaction models — separate page (as
+is), side drawer, or modal:
+
+- **Kept as a separate page.** Across the redesigned app, drawers are
+  for *editing* one record and pages are for *viewing*; the Almanac is a
+  read-heavy view with its own sub-navigation (parent ↔ sub-asset
+  almanacs) and a long timeline, which doesn't fit a 480px drawer, and
+  it's deep-linkable. A modal was the least coherent option — no page
+  uses modals anymore.
+- **Mockups as suggestions.** The user supplied `.ds/almanac.html` and
+  `.ds/almanac_mobile.html` explicitly as design *suggestions*; as with
+  every Tarefa 4 page, the layout was adopted and adapted to the real
+  data model, never fabricating fields:
+  - Hero: badges (category, status, "Warranty expiring soon" for active
+    assets within 90 days, plus the replacement alert — kept though not
+    in the mockup), name, description, and an attribute strip with Brand &
+    model, Location (resolved via a new `/locations` fetch), Part of
+    (parent link, when present), Warranty coverage, Total spent to date
+    (sum of this asset's work-order costs — distinct from TCO, which also
+    counts the purchase price), and TCO / Life used / Fatigue index only
+    when the backend provides them.
+  - Attachments / Sub-assets split (stacked on mobile). **Dropped**: the
+    mockup's "Upload manual" and "Link sub-asset" buttons (both are
+    already done from the asset's edit drawer, one click away via "Edit
+    asset"), and the attachments' file size / upload date (not stored in
+    the model). Sub-assets show "location · category" and a status badge,
+    as in the mockup.
+  - Timeline: filter chips use the real `work_type` values (Preventive /
+    Corrective / Upgrade, with counts) rather than the mockup's
+    illustrative "Repair". Desktop keeps the table (Date / Type /
+    Description / Plan / Provider / Cost / Meter / Receipt); mobile cards
+    follow the mockup's header / description / "provider · plan" /
+    footer shape. `.timeline-entry` moved onto DS tokens, which also
+    restyles Annual Review's mobile cards (they share the class).
+- **Edit handoff via query params**, so actions stay in the drawer that
+  owns them instead of duplicating forms: "Edit asset" →
+  `/assets?edit=<id>`, "+ Log work order" → `/work-orders?asset=<id>`.
+  Each page consumes the query once on load and drops it with
+  `router.replace`, so a refresh or back-navigation doesn't reopen the
+  drawer. An unknown `?edit=` id is ignored.
+- **`src/utils/assetDisplay.js`**: status/category label helpers and the
+  90-day warranty check moved out of `AssetsPage.vue` so the Almanac
+  uses the exact same definitions. The now-unused `.plain-list` CSS was
+  removed.
+- **Tests**: Almanac tests updated for the new markup (badges, attribute
+  strip, `.alert-badge` scoping) plus new ones for the handoff links,
+  warranty badge, total spent, and timeline filter; `WorkOrdersPage`
+  tests now mount with a router (required by the handoff) and cover
+  `?asset=`; `AssetsPage` covers `?edit=` (matching and unknown id).
+  176/176 passing, `npm run build` clean. No live-browser visual
+  verification (same disclosed limitation as prior slices).
+- **No migration** — frontend-only, no backend changes.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the

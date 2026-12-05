@@ -1,6 +1,13 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { api } from "../api/client.js";
+import {
+  categoryLabel,
+  isWarrantyExpiringSoon,
+  statusBadgeClass,
+  statusLabel,
+} from "../utils/assetDisplay.js";
 
 const emptyForm = {
   name: "",
@@ -57,6 +64,7 @@ function load() {
     .get("/assets")
     .then((data) => {
       assets.value = data;
+      openEditFromQuery();
     })
     .catch((e) => {
       error.value = e.message;
@@ -72,6 +80,19 @@ function load() {
 }
 
 onMounted(load);
+
+const route = useRoute();
+const router = useRouter();
+
+// The Almanac's "Edit asset" links here as /assets?edit=<id>, since this page owns the
+// asset form. The query is dropped once consumed so later reloads don't reopen it.
+function openEditFromQuery() {
+  const id = Number(route.query.edit);
+  if (!id) return;
+  const asset = assets.value.find((a) => a.id === id);
+  if (asset) handleEdit(asset);
+  router.replace({ path: route.path });
+}
 
 const editingAsset = computed(() =>
   editingId.value ? assets.value.find((a) => a.id === editingId.value) : null
@@ -304,24 +325,6 @@ function alertBadgeClass(alert) {
   return alert === "critical" ? "status-overdue" : "status-due_soon";
 }
 
-const STATUS_BADGE_CLASSES = {
-  active: "status-ok",
-  in_maintenance: "status-due_soon",
-  retired: "status-unscheduled",
-};
-
-function statusBadgeClass(status) {
-  return STATUS_BADGE_CLASSES[status] || "status-unscheduled";
-}
-
-function statusLabel(status) {
-  return status === "in_maintenance" ? "In maintenance" : status === "retired" ? "Retired" : "Active";
-}
-
-function categoryLabel(category) {
-  return (category || "").replace("_", " ");
-}
-
 function lifeUsedInfo(a) {
   return a.pct_life_used != null ? `${Number(a.pct_life_used).toFixed(0)}% life used` : null;
 }
@@ -332,19 +335,9 @@ const activeRoomCount = computed(
   () => new Set(activeAssets.value.map((a) => a.location_id).filter((id) => id != null)).size
 );
 
-// Upcoming only (today through +90 days) — the mockup's caption is "within 90 days",
-// and an already-expired warranty isn't "expiring soon".
-const warrantiesExpiringSoonCount = computed(() => {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const cutoff = new Date(today);
-  cutoff.setDate(cutoff.getDate() + 90);
-  return activeAssets.value.filter((a) => {
-    if (!a.warranty_expiry_date) return false;
-    const expiry = new Date(`${a.warranty_expiry_date}T00:00:00`);
-    return expiry >= today && expiry <= cutoff;
-  }).length;
-});
+const warrantiesExpiringSoonCount = computed(
+  () => activeAssets.value.filter((a) => isWarrantyExpiringSoon(a.warranty_expiry_date)).length
+);
 
 // Assets with no replacement_value are left out rather than counted as zero — the
 // budget already flags those separately as "excluded for lack of an estimate".

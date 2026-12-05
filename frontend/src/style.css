@@ -946,13 +946,105 @@ button.danger {
   -webkit-overflow-scrolling: touch;
 }
 
-.plain-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+/* Asset Almanac (PLAN.md §6, Fase 5, Tarefa 4): hero card with an attribute strip,
+   an Attachments / Sub-assets split, then the timeline. The page only views — edits
+   hand off to the drawer on the page that owns them (/assets?edit=, /work-orders?asset=). */
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.badge-row {
   display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
+}
+
+.almanac-hero .page-header {
+  margin-bottom: var(--space-md);
+}
+
+.almanac-hero .page-header p {
+  margin: 0;
+}
+
+/* A router-link dressed as a button, for navigation-only actions (no click handler). */
+.button-link {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.button-link.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.attribute-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-md);
+  margin: 0;
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--border);
+}
+
+.attribute-strip dt {
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 0.2rem;
+}
+
+.attribute-strip dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.almanac-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-lg);
+}
+
+.almanac-split > .card {
+  margin-bottom: 1.5rem;
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.attachment-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.attachment-kind {
+  display: block;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 767px) {
+  .almanac-split {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
 }
 
 /* Asset Almanac timeline (PLAN.md §5.1): cards on mobile, table on desktop/tablet —
@@ -963,16 +1055,34 @@ button.danger {
 }
 
 .timeline-entry {
+  background: var(--surface-container-low);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0.75rem;
-  margin-bottom: 0.6rem;
+  border-radius: var(--radius-md);
+  padding: var(--space-md);
+  margin-bottom: var(--space-sm);
+}
+
+.timeline-entry p {
+  margin: 0 0 0.3rem;
 }
 
 .timeline-entry-header {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   margin-bottom: 0.35rem;
+}
+
+.timeline-entry-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
 }
 
 @media (max-width: 767px) {
