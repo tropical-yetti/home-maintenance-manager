@@ -122,6 +122,20 @@ untracked), a free-text search, a sort control, and a quick +/- stepper
 on each card that adjusts `quantity_in_stock` immediately via `PUT`
 without opening the edit drawer.
 
+The **Work Orders** page (`/work-orders`, `PLAN.md` §6, Fase 5) replaces its
+previous always-visible form + table with a page header and "+ New work
+order" button, a 3-stat strip (total work orders / past 90 days / total
+spent), work-type filter chips (preventive/corrective/upgrade), a free-text
+search, a sort control, and a single-column card list. Creating/editing now
+opens the same right-side slide-over drawer introduced for Maintenance
+Plans/Supplies — the mockup's own Work Orders drawer uses that same
+right-anchored shape, replacing the previous centered-modal/bottom-sheet
+pattern. Each card's title is the work order's description (this model has
+no separate short-title field), with a detail line resolving asset,
+location, plan, provider, and meter reading; a receipt flag shows when one's
+attached. All existing form behavior (asset-filtered plan dropdown, receipt
+upload/removal, dynamic supply-usage rows) is unchanged.
+
 `GET /api/calendar/feed.ics` (`PLAN.md` §6, Fase 4) is a subscribable
 iCalendar feed: one all-day event per active, time-cadenced
 `MaintenancePlan`'s current `next_due_at`, and one per active `Asset`'s

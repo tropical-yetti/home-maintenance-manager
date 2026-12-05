@@ -9,9 +9,10 @@ import { api } from "../src/api/client.js";
 import WorkOrdersPage from "../src/pages/WorkOrdersPage.vue";
 
 const assets = [
-  { id: 1, name: "Washing Machine" },
-  { id: 2, name: "Air Conditioner" },
+  { id: 1, name: "Washing Machine", location_id: 1 },
+  { id: 2, name: "Air Conditioner", location_id: null },
 ];
+const locations = [{ id: 1, name: "Laundry Room" }];
 const maintenancePlans = [
   { id: 10, asset_id: 1, name: "Belt replacement" },
   { id: 20, asset_id: 2, name: "Filter cleaning" },
@@ -42,6 +43,7 @@ async function mountWithData(workOrders = []) {
   api.get.mockImplementation((path) => {
     if (path === "/work-orders") return Promise.resolve(workOrders);
     if (path === "/assets") return Promise.resolve(assets);
+    if (path === "/locations") return Promise.resolve(locations);
     if (path === "/maintenance-plans") return Promise.resolve(maintenancePlans);
     if (path === "/service-providers") return Promise.resolve(providers);
     return Promise.resolve(supplies);
@@ -60,10 +62,25 @@ function setFileInput(input, file) {
   return input.trigger("change");
 }
 
-// The form only renders once the bottom-sheet/modal overlay (PLAN.md §5.1) is open —
-// either via the "+ New work order" button or by editing an existing row.
+// Cards aren't in a fixed order (the toolbar's sort control can reorder them), so
+// tests look a card up by its description text rather than assuming a position —
+// this model has no separate title field, so the description doubles as one.
+function cardByName(wrapper, description) {
+  return wrapper.findAll(".wo-card").find((c) => c.find("h3").text() === description);
+}
+
+function editButton(card) {
+  return card.findAll("button").find((b) => b.text() === "Edit");
+}
+
+function deleteButton(card) {
+  return card.findAll("button").find((b) => b.text() === "Delete");
+}
+
+// The form only renders once the drawer is open — either via the "+ New work
+// order" button or by editing an existing card.
 async function openNewWorkOrderForm(wrapper) {
-  await wrapper.find(".list-header button").trigger("click");
+  await wrapper.find(".page-header button").trigger("click");
 }
 
 describe("WorkOrdersPage", () => {
@@ -86,11 +103,11 @@ describe("WorkOrdersPage", () => {
     await openNewWorkOrderForm(wrapper);
     expect(wrapper.find("form").exists()).toBe(true);
 
-    await wrapper.find(".wo-sheet-close").trigger("click");
+    await wrapper.find(".form-drawer-close").trigger("click");
     expect(wrapper.find("form").exists()).toBe(false);
 
     await openNewWorkOrderForm(wrapper);
-    await wrapper.find(".wo-sheet-overlay").trigger("click");
+    await wrapper.find(".form-drawer-overlay").trigger("click");
     expect(wrapper.find("form").exists()).toBe(false);
 
     await openNewWorkOrderForm(wrapper);
@@ -101,11 +118,11 @@ describe("WorkOrdersPage", () => {
     expect(wrapper.find("form").exists()).toBe(false);
   });
 
-  it("clicking inside the sheet does not close it", async () => {
+  it("clicking inside the drawer does not close it", async () => {
     const wrapper = await mountWithData([]);
     await openNewWorkOrderForm(wrapper);
 
-    await wrapper.find(".wo-sheet").trigger("click");
+    await wrapper.find(".form-drawer").trigger("click");
 
     expect(wrapper.find("form").exists()).toBe(true);
   });
@@ -139,17 +156,59 @@ describe("WorkOrdersPage", () => {
     expect(quantityInput.element.value).toBe("2");
   });
 
-  it("lists work orders, resolving asset/plan/provider names", async () => {
+  it("lists work orders, resolving asset/location/plan/provider details", async () => {
     const wrapper = await mountWithData([
       sampleWorkOrder(),
-      sampleWorkOrder({ id: 2, maintenance_plan_id: null, provider_id: null }),
+      sampleWorkOrder({ id: 2, description: "Filter swap", maintenance_plan_id: null, provider_id: null, asset_id: 2 }),
     ]);
 
-    const rows = wrapper.findAll("tbody tr");
-    expect(rows[0].text()).toContain("Washing Machine");
-    expect(rows[0].text()).toContain("Belt replacement");
-    expect(rows[0].text()).toContain("João's Repairs");
-    expect(rows[1].text()).toContain("—");
+    const card = cardByName(wrapper, "Belt snapped");
+    expect(card.text()).toContain("Washing Machine");
+    expect(card.text()).toContain("Laundry Room");
+    expect(card.text()).toContain("Belt replacement");
+    expect(card.text()).toContain("João's Repairs");
+
+    const other = cardByName(wrapper, "Filter swap");
+    expect(other.text()).toContain("Air Conditioner");
+    expect(other.text()).not.toContain("Plan:");
+  });
+
+  it("shows the stat strip: total, past 90 days, and total spent", async () => {
+    const recent = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const wrapper = await mountWithData([
+      sampleWorkOrder({ performed_at: recent, cost: "45.00" }),
+      sampleWorkOrder({ id: 2, description: "Old job", performed_at: "2000-01-01", cost: "10.00" }),
+    ]);
+
+    const statValue = (label) =>
+      wrapper.findAll(".stat-card").find((c) => c.text().includes(label)).find(".stat-value").text();
+
+    expect(statValue("Total work orders")).toBe("2");
+    expect(statValue("Past 90 days")).toBe("1");
+    expect(statValue("Total spent")).toBe("55.00");
+  });
+
+  it("filters the card list by work type chip", async () => {
+    const wrapper = await mountWithData([
+      sampleWorkOrder({ work_type: "corrective" }),
+      sampleWorkOrder({ id: 2, description: "Filter swap", work_type: "preventive" }),
+    ]);
+
+    const preventiveChip = wrapper.findAll(".filter-chip").find((c) => c.text().startsWith("Preventive"));
+    await preventiveChip.trigger("click");
+
+    expect(wrapper.findAll(".wo-card h3").map((h) => h.text())).toEqual(["Filter swap"]);
+  });
+
+  it("filters the card list by a free-text search query", async () => {
+    const wrapper = await mountWithData([
+      sampleWorkOrder(),
+      sampleWorkOrder({ id: 2, description: "Filter swap" }),
+    ]);
+
+    await wrapper.find('input[type="search"]').setValue("belt snapped");
+
+    expect(wrapper.findAll(".wo-card h3").map((h) => h.text())).toEqual(["Belt snapped"]);
   });
 
   it("disables the plan select until an asset is chosen, and filters its options", async () => {
@@ -271,7 +330,7 @@ describe("WorkOrdersPage", () => {
       sampleWorkOrder({ supply_usages: [{ id: 1, supply_id: 1000, quantity_used: 2 }] }),
     ]);
 
-    await wrapper.find("tbody button").trigger("click"); // Edit
+    await editButton(cardByName(wrapper, "Belt snapped")).trigger("click");
     await flushPromises();
 
     const [assetSelect, planSelect, , providerSelect] = selects(wrapper);
@@ -305,12 +364,12 @@ describe("WorkOrdersPage", () => {
     ]);
     api.del.mockResolvedValue({});
 
-    await wrapper.find("tbody button").trigger("click"); // Edit
+    await editButton(cardByName(wrapper, "Belt snapped")).trigger("click");
     await flushPromises();
 
     expect(wrapper.text()).toContain("receipt.pdf");
 
-    await wrapper.find(".wo-sheet button.danger").trigger("click"); // Remove receipt
+    await wrapper.find(".form-drawer button.danger").trigger("click"); // Remove receipt
     await flushPromises();
 
     expect(api.del).toHaveBeenCalledWith("/work-orders/1/receipt");
@@ -320,8 +379,7 @@ describe("WorkOrdersPage", () => {
     const wrapper = await mountWithData([sampleWorkOrder()]);
     api.del.mockResolvedValue(null);
 
-    const deleteButton = wrapper.findAll("tbody button").find((b) => b.text() === "Delete");
-    await deleteButton.trigger("click");
+    await deleteButton(cardByName(wrapper, "Belt snapped")).trigger("click");
     await flushPromises();
 
     expect(api.del).toHaveBeenCalledWith("/work-orders/1");
