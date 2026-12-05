@@ -645,46 +645,74 @@ h3 {
   }
 }
 
-/* WorkOrder form overlay (PLAN.md §5.1): a centered modal by default (tablet/
-   desktop), turned into a bottom sheet on mobile by the media query below —
-   same CSS-only breakpoint approach as the nav shell and the Almanac timeline. */
-.wo-sheet-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.35);
+/* Work Orders redesign (PLAN.md §6, Fase 5, Tarefa 4): a single-column card list,
+   like Forecast's, but with no leading icon circle (the type badge already carries
+   that signal) and a trailing date/cost/receipt-flag cluster instead of dates. */
+.wo-list {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.5rem;
-  z-index: 30;
+  flex-direction: column;
+  gap: var(--space-sm);
 }
 
-.wo-sheet {
-  width: 100%;
-  max-width: 600px;
-  max-height: 85vh;
-  overflow-y: auto;
-  margin-bottom: 0;
-}
-
-.wo-sheet-header {
+.wo-card {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
+  gap: var(--space-md);
+  padding: var(--space-md) var(--space-lg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: #fff;
+  flex-wrap: wrap;
+  transition: border-color var(--motion-state-change);
 }
 
-.wo-sheet-header h2 {
+.wo-card:hover {
+  border-color: var(--accent);
+}
+
+.wo-card-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.wo-card-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+
+.wo-card-title h3 {
   margin: 0;
+  font-size: 1rem;
 }
 
-.wo-sheet-close {
-  border: none;
-  background: none;
-  font-size: 1.1rem;
-  line-height: 1;
-  padding: 0.25rem 0.5rem;
+.wo-card-trailing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+}
+
+.wo-receipt-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--accent);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 767px) {
+  .wo-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .wo-card-trailing {
+    justify-content: space-between;
+  }
 }
 
 .stepper {
@@ -721,24 +749,10 @@ h3 {
   text-align: center;
 }
 
-@media (max-width: 767px) {
-  .wo-sheet-overlay {
-    align-items: flex-end;
-    justify-content: stretch;
-    padding: 0;
-  }
-
-  .wo-sheet {
-    max-width: none;
-    max-height: 92vh;
-    border-radius: 14px 14px 0 0;
-  }
-}
-
 /* Right-side slide-over drawer (PLAN.md §6, Fase 5, Tarefa 4): the DS mockups'
-   create/edit pattern for pages adopting full mockup parity, distinct from the
-   centered-modal/bottom-sheet ".wo-sheet" pattern above (kept as-is for Work
-   Orders, whose own redesign slice will decide whether to convert it too). */
+   create/edit pattern, adopted by every redesigned page including Work Orders
+   (whose own mockup uses this same right-anchored drawer shape, not a centered
+   modal — see DECISIONS.md). */
 .form-drawer-overlay {
   position: fixed;
   inset: 0;
@@ -752,7 +766,7 @@ h3 {
   right: 0;
   bottom: 0;
   width: 100%;
-  max-width: 420px;
+  max-width: 480px;
   background: #fff;
   border-left: 1px solid var(--border);
   box-shadow: -4px 0 16px rgba(0, 0, 0, 0.12);

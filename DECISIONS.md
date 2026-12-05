@@ -1713,6 +1713,70 @@ and Maintenance Plans which each got their own.
   (156/156) and `npm run build`.
 - **No migration** — frontend-only, no backend changes.
 
+## 2026-12-05 — Fase 5 Tarefa 4: redesign Work Orders
+
+Fourth page redesign under the "full DS parity" scope, and the one that
+resolves the open question left by the Maintenance Plans entry above:
+whether to convert Work Orders' existing centered-modal/bottom-sheet
+(`.wo-sheet`) to the new right-side slide-over `.form-drawer`. The DS
+mockup's own Work Orders drawer (`dialog#wo-drawer`) uses the exact same
+right-anchored, full-height shape as the Maintenance Plans/Supplies
+mockups — not a centered modal — so this page adopted `.form-drawer` too,
+and `.wo-sheet*` (CSS and all) was deleted outright as dead code. All
+existing form logic (asset-filtered plan dropdown, receipt upload/removal,
+dynamic supply-usage rows, the `extends_life_months` field conditional on
+`work_type === "upgrade"`) carried over unchanged, only re-skinned.
+`.form-drawer`'s `max-width` was bumped from 420px to 480px to fit this
+form's grouped `.form-grid` fields more comfortably — Maintenance
+Plans/Supplies forms are single-column and unaffected by the wider cap.
+
+- **No "Open/Scheduled/Completed" status — dropped, not substituted.**
+  `WorkOrder` has no status field at all: it's an immutable record of
+  work already performed on `performed_at` (see its model docstring —
+  unifies what used to be ad-hoc repairs and routine-plan completions
+  into one history). The mock's status badge and its "Open or scheduled"
+  stat assume work orders can represent *future or in-progress* work,
+  which this app's model has no concept of. Unlike the Supplies/Forecast
+  precedent of substituting a real equivalent, here there simply isn't
+  one — so the status badge and the "Open or scheduled" stat chip were
+  dropped entirely rather than invented.
+- **Stat strip adapted to what's real**: "Total work orders" (count),
+  "Past 90 days" (count where `performed_at` is within the last 90 days
+  of today — the closest real analogue to the mock's "Completed, past 90
+  days"), and "Total spent" (sum of `cost`, real and exact, unlike the
+  mock's flat `$355`).
+- **Filter chips use the real `work_type` values**
+  (preventive/corrective/upgrade), not the mock's
+  (corrective/preventive/inspection) — this app has no `"inspection"`
+  type and does have `"upgrade"` (CAPEX work that extends useful life).
+- **Card title is the work order's `description`, not a fabricated short
+  title.** The mock gives each work order a distinct short title ("Clear
+  Dishwasher Drain Loop") separate from its detail line; this model has
+  only one free-text `description` field, so it does double duty as the
+  card's `<h3>`. A detail line below resolves asset name, the asset's
+  location (via the same `assets`+`locations` join introduced for
+  Maintenance Plans), linked plan name, provider name, and meter
+  reading — whichever of those are actually set, never fabricated.
+- **Receipt flag** (the mock's small "Receipt" pill) shown on a card only
+  when `receipt_original_name` is set — real, pre-existing data, just
+  newly surfaced in the card list (the old table had a similar link).
+- **New `.wo-list`/`.wo-card` CSS** — a single-column horizontal card
+  list like Forecast's, but with no leading icon circle (the work-type
+  badge already carries that signal) and a trailing
+  date/cost/receipt-flag cluster instead of Forecast's due-date pair.
+- **Existing tests rewritten** the same way as the previous three
+  redesigns: drawer opened via the page-header button, cards looked up
+  by description text (`cardByName`) since sort can reorder them, Edit/
+  Delete looked up per-card. New tests cover the stat strip, the
+  work-type filter chips, and the free-text search; all prior coverage
+  (asset-filtered plan dropdown, receipt upload/removal/display, the
+  supply-usage stepper, the upgrade-only field, create/edit/delete,
+  error handling) carried over unchanged in substance.
+- **No live-browser visual verification**, same disclosed limitation as
+  every prior frontend-only slice — verified via `npm run test`
+  (159/159) and `npm run build`.
+- **No migration** — frontend-only, no backend changes.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the
