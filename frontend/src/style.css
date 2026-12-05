@@ -778,6 +778,16 @@ h3 {
   gap: var(--space-sm);
 }
 
+/* Service Providers redesign (PLAN.md §6, Fase 5, Tarefa 4): the phone/email pair
+   in each card's footer, stacked beside the Edit/Delete actions — reuses
+   ".plan-card"/".plan-grid" as-is otherwise (this card's header/body/footer shape
+   matches Maintenance Plans' closely enough that no new card CSS was needed). */
+.sp-contact {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
 .stepper {
   display: flex;
   align-items: center;

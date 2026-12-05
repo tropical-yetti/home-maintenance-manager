@@ -1822,6 +1822,43 @@ holds a nested room list rather than a flat body/footer.
   (161/161) and `npm run build`.
 - **No migration** — frontend-only, no backend changes.
 
+## 2026-12-05 — Fase 5 Tarefa 4: redesign Service Providers
+
+Sixth page redesign under the "full DS parity" scope, and the simplest
+so far: a page header with a "+ Add service provider" button, a
+2-column card grid, and the right-side slide-over drawer. No new card
+CSS — `ServiceProvider`'s fields (name, specialty, phone, email, notes)
+map onto Maintenance Plans' `.plan-card` header/body/footer shape well
+enough to reuse `.plan-grid`/`.plan-card*` verbatim, plus one small new
+class (`.sp-contact`) to stack the phone/email pair beside the
+Edit/Delete actions in the footer.
+
+- **"N jobs"/"On call" badge is a real, computed count, not a stored
+  field.** `ServiceProvider` has no job-count column; the mockup's badge
+  is backed by this page's own `GET /api/work-orders` fetch, counting
+  `work_orders` whose `provider_id` matches. Zero jobs shows "On call"
+  (matching the mockup's own treatment for providers with none), one job
+  shows the singular "1 job".
+- **The mockup's description paragraph maps onto the real `notes`
+  field** (e.g. "Services the Carrier Infinity system every spring and
+  autumn." in the mock) — this app already had an equivalent free-text
+  field with that exact purpose (the form's existing "Notes" label/
+  placeholder), so nothing was invented; shown only when set, unlike the
+  mock which always has one.
+- **No stat strip, no filter/search/sort toolbar** — the mockup has
+  neither for this page (unlike Forecast/Plans/Supplies/Work Orders,
+  each of which has its own stat strip), so none was added, following
+  the same "match what the mockup actually has" precedent set by
+  Locations' missing toolbar.
+- **Existing tests rewritten**: cards looked up by provider name
+  (`cardByName`) rather than table-row position; drawer opened before
+  interacting with the form. New test covers the real job-count badge
+  (including the "On call" zero case).
+- **No live-browser visual verification**, same disclosed limitation as
+  every prior frontend-only slice — verified via `npm run test`
+  (162/162) and `npm run build`.
+- **No migration** — frontend-only, no backend changes.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the
