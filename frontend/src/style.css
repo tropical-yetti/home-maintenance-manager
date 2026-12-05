@@ -715,6 +715,69 @@ h3 {
   }
 }
 
+/* Locations redesign (PLAN.md §6, Fase 5, Tarefa 4): one card per top-level zone,
+   laid out in the same 3/2/1-column grid as Assets (reusing ".asset-grid" as the
+   container — only this card's own header/body shape is new, since it holds a
+   nested room list rather than a flat body/footer). */
+.location-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-lg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: #fff;
+  transition: border-color var(--motion-state-change);
+}
+
+.location-card:hover {
+  border-color: var(--accent);
+}
+
+.location-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.location-card-header h2 {
+  margin: 0 0 0.2rem;
+  font-size: 1.05rem;
+}
+
+.location-card-header-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.4rem;
+}
+
+.location-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.location-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-container-low);
+}
+
+.location-list-item-trailing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
 .stepper {
   display: flex;
   align-items: center;

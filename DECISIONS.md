@@ -1777,6 +1777,51 @@ Plans/Supplies forms are single-column and unaffected by the wider cap.
   (159/159) and `npm run build`.
 - **No migration** — frontend-only, no backend changes.
 
+## 2026-12-05 — Fase 5 Tarefa 4: redesign Locations
+
+Fifth page redesign under the "full DS parity" scope. Converts the
+previous always-visible form + flat table into a page header with a
+"+ Add location" button, a 3-stat strip, and a card grid (one card per
+top-level zone), reusing `.asset-grid`'s 3/2/1-column responsive grid as
+the container and the drawer-form pattern verbatim; only the card's own
+header/body shape (`.location-card*`/`.location-list*`) is new, since it
+holds a nested room list rather than a flat body/footer.
+
+- **The mockup only ever shows two levels of nesting** (a top-level zone,
+  then its direct-child rooms) — but `Location.parent_location_id` is a
+  plain self-reference with no depth limit in this app's model, so a
+  user could in principle nest a room inside a room. Rather than
+  hard-coding two levels and silently dropping anything deeper, each
+  zone card recursively flattens *every* descendant (`descendantsOf()`),
+  indenting each by its depth, so the common (mockup-matching) shallow
+  case renders identically and a deeper tree still shows everything.
+- **"Assigned assets" / "% mapped" is computed, not the mockup's static
+  copy.** The mock's third stat card hard-codes "100% mapped" as design
+  copy, not bound to real data. This page fetches `GET /api/assets`
+  (frontend-only, no new endpoint) and computes the real count of assets
+  with a `location_id` set and the real percentage of all assets that
+  represents — which may be well under 100%.
+- **Per-room asset counts are real**, read the same way (`assets.filter
+  (a => a.location_id === room.id).length`), shown even when zero (a
+  room with no assets yet shows "0 asset(s)", not hidden).
+- **No filter/search/sort toolbar** — unlike every other page in this
+  Tarefa, the DS mockup has no chip/search/sort row for Locations, and a
+  flat-list sort control doesn't map cleanly onto a hierarchical card
+  grid. Not added.
+- **Edit/Delete kept on every zone and room**, including nested ones —
+  the mockup's card view only demonstrates creation, but this page still
+  needs full CRUD on every location regardless of depth, matching the
+  same "keep real capabilities the mock doesn't surface" precedent as
+  Supplies' kept Edit/Delete alongside its new quick-stepper.
+- **Existing tests rewritten**: zones looked up by name (`zoneCard`)
+  rather than table-row position; new tests cover the recursive
+  descendant flattening (including a 3-level nesting case) and the stat
+  strip's real mapped percentage.
+- **No live-browser visual verification**, same disclosed limitation as
+  every prior frontend-only slice — verified via `npm run test`
+  (161/161) and `npm run build`.
+- **No migration** — frontend-only, no backend changes.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the
