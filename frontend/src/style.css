@@ -366,6 +366,11 @@ h3 {
    redesigns with each page's own real, already-computed numbers (never invented
    stats the data model can't back). */
 .page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
   margin-bottom: var(--space-lg);
 }
 
@@ -581,6 +586,65 @@ h3 {
   }
 }
 
+/* Maintenance Plans redesign (PLAN.md §6, Fase 5, Tarefa 4): a 2-column card grid
+   (vs. Assets' 3 and Forecast's single-column list — the DS mockup itself uses 2
+   for this page, and each card here carries more body text than Forecast's). */
+.plan-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-lg);
+}
+
+.plan-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-lg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: #fff;
+  transition: border-color var(--motion-state-change);
+}
+
+.plan-card:hover {
+  border-color: var(--accent);
+}
+
+.plan-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.plan-card-header h3 {
+  margin: 0 0 0.2rem;
+  font-size: 1.05rem;
+}
+
+.plan-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.plan-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+@media (max-width: 1024px) {
+  .plan-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* WorkOrder form overlay (PLAN.md §5.1): a centered modal by default (tablet/
    desktop), turned into a bottom sheet on mobile by the media query below —
    same CSS-only breakpoint approach as the nav shell and the Almanac timeline. */
@@ -646,6 +710,67 @@ h3 {
     max-height: 92vh;
     border-radius: 14px 14px 0 0;
   }
+}
+
+/* Right-side slide-over drawer (PLAN.md §6, Fase 5, Tarefa 4): the DS mockups'
+   create/edit pattern for pages adopting full mockup parity, distinct from the
+   centered-modal/bottom-sheet ".wo-sheet" pattern above (kept as-is for Work
+   Orders, whose own redesign slice will decide whether to convert it too). */
+.form-drawer-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.3);
+  z-index: 30;
+}
+
+.form-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  max-width: 420px;
+  background: #fff;
+  border-left: 1px solid var(--border);
+  box-shadow: -4px 0 16px rgba(0, 0, 0, 0.12);
+  z-index: 31;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(100%);
+  transition: transform var(--motion-surface-enter);
+}
+
+.form-drawer.open {
+  transform: translateX(0);
+  transition: transform var(--motion-surface-enter);
+}
+
+.form-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-md) var(--space-lg);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-container-low);
+}
+
+.form-drawer-header h2 {
+  margin: 0;
+}
+
+.form-drawer-close {
+  border: none;
+  background: none;
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 0.25rem 0.5rem;
+}
+
+.form-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-lg);
 }
 
 .form-grid {
@@ -834,6 +959,19 @@ tr:last-child td {
 
 .status-unscheduled {
   background: var(--unscheduled);
+}
+
+/* A neutral pill for non-severity tags (e.g. a plan's cadence type) — unlike
+   .status-badge's overdue/due-soon/ok/unscheduled variants, nothing here implies
+   urgency, so it stays in the muted palette rather than a status color. */
+.badge-neutral {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: var(--surface-container-low);
+  color: var(--muted);
 }
 
 .warning-banner {

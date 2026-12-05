@@ -104,6 +104,15 @@ a sentence), status filter chips, a sort control (next due / asset / last
 performed), and a card list — one card per maintenance item, each still
 exposing the same log-completion date picker and button as before.
 
+The **Maintenance Plans** page (`/maintenance-plans`, `PLAN.md` §6, Fase
+5) replaces its previous always-visible form + table with a page header
+and "+ New plan" button, a 3-stat strip (total plans / meter-based /
+missing a cost estimate), cadence filter chips, a sort control, and a
+2-column card grid. Creating/editing a plan now opens a right-side
+slide-over drawer instead of an inline form — the first page in this
+redesign to adopt that pattern; `.form-drawer`/`.form-drawer-overlay` are
+meant for reuse by later page redesigns with their own forms.
+
 `GET /api/calendar/feed.ics` (`PLAN.md` §6, Fase 4) is a subscribable
 iCalendar feed: one all-day event per active, time-cadenced
 `MaintenancePlan`'s current `next_due_at`, and one per active `Asset`'s

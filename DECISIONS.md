@@ -1621,6 +1621,53 @@ mockup's content doesn't correspond to real data.
   (148/148) and `npm run build`.
 - **No migration** — frontend-only, no backend changes.
 
+## 2026-12-05 — Fase 5 Tarefa 4: redesign Maintenance Plans
+
+Second page redesign under the "full DS parity" scope. Unlike Forecast
+(which had no create form to begin with), this page's always-visible
+create/edit form is replaced with the DS mockup's slide-over drawer —
+the scope difference the user's "Total" choice was specifically about.
+
+- **No Active/Paused state — it doesn't exist in this app's data
+  model.** The mock's filter chips and per-card "Pause"/"Resume" button
+  assume a plan can be paused; `MaintenancePlan` has no such field (no
+  migration was in scope for a redesign slice). Adapted to filter by
+  **cadence type** instead (time-based / meter-based / missing a cost
+  estimate) — real, already-stored fields — and dropped the pause/resume
+  button entirely rather than fabricating a status that doesn't persist.
+- **Stat strip uses real numbers**: total plan count, meter-based count,
+  and "missing cost estimate" count (ties directly into the Budget
+  page's documented estimate-fallback behavior) — replacing the mock's
+  "active plans" / "paused" / "on-time rate" (the last of which isn't
+  computable without a work-order-history analysis out of scope here).
+- **Card subtitle adds the asset's location** (`asset · location`,
+  matching the mock), which required loading `GET /api/locations` on
+  this page for the first time — a new fetch, not a new feature; the
+  same lookup pattern Assets already uses for its own list.
+- **First page to get the new slide-over drawer**, not the existing
+  `.wo-sheet` centered-modal/bottom-sheet pattern Work Orders already
+  uses. New generic CSS: `.form-drawer-overlay`/`.form-drawer`
+  (right-anchored, `translateX` in/out using the already-ported
+  `--motion-surface-enter` token) `/.form-drawer-header`/
+  `.form-drawer-close`/`.form-drawer-body`. Work Orders' own redesign
+  slice will decide whether to convert its sheet to this drawer too, or
+  keep its current pattern — not decided here.
+- **`+ New plan` button moved into the page header** (next to the `h1`,
+  matching the mock), replacing the old `.list-header` button placement
+  convention Work Orders still uses. The list card keeps its own `<h2>`
+  regardless — same "page h1 + card h2" double-heading already
+  established by Forecast's redesign.
+- **Existing tests rewritten** to open the drawer before interacting
+  with the form (same adjustment Work Orders' own tests already needed
+  when its sheet was introduced) and to look cards up by plan name
+  (`cardByName` helper) instead of table-row position. New tests cover
+  the cadence chips, sort+toggle, and the drawer's three close
+  affordances (✕, Cancel, overlay click).
+- **No live-browser visual verification**, same disclosed limitation as
+  every prior frontend-only slice — verified via `npm run test`
+  (151/151) and `npm run build`.
+- **No migration** — frontend-only, no backend changes.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the
