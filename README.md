@@ -258,7 +258,12 @@ replaces the whole asset, so the current row's full data is sent with just
 the two fields overridden) and saves run one at a time, not in parallel, to
 avoid concurrent writers against the single SQLite file. No new backend
 endpoints — it's a frontend-only slice on top of the existing
-`GET/PUT /api/assets`.
+`GET/PUT /api/assets`. Its Fase 5 redesign (`PLAN.md` §6, Fase 5, Tarefa
+4) is layout-only: a page header with the Save button moved into it,
+matching the convention every other redesigned page uses — this page has
+no DS mockup of its own (it was added after the 16-file mockup set was
+generated), so there was nothing to match beyond the already-ported
+tokens/components themselves. The table/card mechanics are unchanged.
 
 The Asset form (`/assets`) shows the odometer/meter fields by default only
 for category `vehicle` — other categories can still reveal them on demand

@@ -96,19 +96,25 @@ async function saveAll() {
   <div>
     <div v-if="error" class="error-banner">{{ error }}</div>
 
-    <div class="card">
-      <div class="list-header">
-        <h2>Annual review</h2>
-        <button
-          type="button"
-          class="primary"
-          :disabled="changedAssets.length === 0 || saving"
-          @click="saveAll"
-        >
-          {{ saving ? "Saving…" : `Save changes (${changedAssets.length})` }}
-        </button>
+    <section class="page-header">
+      <div>
+        <h1>Annual Review</h1>
+        <p class="muted">
+          A once-a-year check-in on every active asset's replacement value and useful life —
+          the two figures the budget and replacement-alert math depend on.
+        </p>
       </div>
+      <button
+        type="button"
+        class="primary"
+        :disabled="changedAssets.length === 0 || saving"
+        @click="saveAll"
+      >
+        {{ saving ? "Saving…" : `Save changes (${changedAssets.length})` }}
+      </button>
+    </section>
 
+    <div class="card">
       <p v-if="!loading && assets.length === 0" class="muted">
         No active assets registered yet.
       </p>
