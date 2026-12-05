@@ -49,8 +49,15 @@ function sampleForecast() {
   ];
 }
 
-function findSortHeader(wrapper, label) {
-  return wrapper.findAll(".sort-header").find((b) => b.text().includes(label));
+// Cards aren't in a fixed order (the toolbar's sort control can reorder them), so
+// tests look a card up by its maintenance item name rather than assuming a position.
+function cardByName(wrapper, name) {
+  return wrapper.findAll(".forecast-card").find((c) => c.find("h3").text() === name);
+}
+
+function statValue(wrapper, label) {
+  const card = wrapper.findAll(".stat-card").find((c) => c.text().includes(label));
+  return card.find(".stat-value").text();
 }
 
 describe("ForecastPage", () => {
@@ -67,33 +74,24 @@ describe("ForecastPage", () => {
     expect(wrapper.text()).toContain("No maintenance items registered yet.");
   });
 
-  it("renders one row per item with a near-dot only on overdue/due-soon items", () => {
+  it("renders one card per item with a status badge", () => {
     const wrapper = mount(ForecastPage);
 
-    const rows = wrapper.findAll("tbody tr");
-
-    expect(rows).toHaveLength(3);
-    expect(rows[0].find(".near-dot").exists()).toBe(true); // overdue
-    expect(rows[1].find(".near-dot").exists()).toBe(false); // unscheduled
-    expect(rows[2].find(".near-dot").exists()).toBe(false); // ok
+    const cards = wrapper.findAll(".forecast-card");
+    expect(cards).toHaveLength(3);
+    expect(cardByName(wrapper, "Filter cleaning").find(".status-badge").text()).toBe("Overdue");
+    expect(cardByName(wrapper, "Filter replacement").find(".status-badge").text()).toBe("Unscheduled");
+    expect(cardByName(wrapper, "Coil cleaning").find(".status-badge").text()).toBe("OK");
   });
 
-  it("shows the notification banner with the overdue count", () => {
+  it("shows the overdue and due-soon counts in the stat strip", () => {
     const wrapper = mount(ForecastPage);
 
-    expect(wrapper.find(".card").text()).toContain("1");
-    expect(wrapper.find(".card").text()).toContain("maintenance item(s) overdue");
+    expect(statValue(wrapper, "Overdue")).toBe("1");
+    expect(statValue(wrapper, "Due soon")).toBe("0");
   });
 
-  it("shows the due-soon count with a 30-day window label", () => {
-    mockForecast.value = [{ ...sampleForecast()[2], status: "due_soon" }];
-
-    const wrapper = mount(ForecastPage);
-
-    expect(wrapper.text()).toContain("due within 30 days");
-  });
-
-  it("shows a low-stock supply warning and counts it in the notification banner", () => {
+  it("shows a low-stock supply warning and counts it in the stat strip", () => {
     mockForecast.value = [
       {
         ...sampleForecast()[2],
@@ -103,14 +101,14 @@ describe("ForecastPage", () => {
 
     const wrapper = mount(ForecastPage);
 
-    expect(wrapper.text()).toContain("1 maintenance item(s) with a low-stock supply");
-    expect(wrapper.find("tbody tr").text()).toContain("Gasket (1/2)");
+    expect(statValue(wrapper, "Low-stock supplies")).toBe("1");
+    expect(cardByName(wrapper, "Coil cleaning").text()).toContain("Gasket (1/2)");
   });
 
-  it("shows a dash in the supplies column when nothing is missing", () => {
+  it("shows no supply warning when nothing is missing", () => {
     const wrapper = mount(ForecastPage);
 
-    expect(wrapper.findAll("tbody tr")[2].text()).toContain("—");
+    expect(cardByName(wrapper, "Coil cleaning").find(".supply-warning").exists()).toBe(false);
   });
 
   it("shows meter interval and next-due-meter alongside time-based ones", () => {
@@ -129,58 +127,69 @@ describe("ForecastPage", () => {
     ];
 
     const wrapper = mount(ForecastPage);
+    const card = cardByName(wrapper, "Oil change");
 
-    expect(wrapper.find("tbody tr").text()).toContain("10000 meter");
-    expect(wrapper.find("tbody tr").text()).toContain("20000");
+    expect(card.text()).toContain("10000 meter");
+    expect(card.text()).toContain("20000");
   });
 
-  it("hides the notification banner when nothing is overdue or due soon", () => {
+  it("filters the card list by status chip", async () => {
+    const wrapper = mount(ForecastPage);
+
+    const overdueChip = wrapper.findAll(".filter-chip").find((c) => c.text().startsWith("Overdue"));
+    await overdueChip.trigger("click");
+
+    const names = wrapper.findAll(".forecast-card h3").map((h) => h.text());
+    expect(names).toEqual(["Filter cleaning"]);
+    expect(overdueChip.attributes("aria-pressed")).toBe("true");
+  });
+
+  it("shows a 'no match' message when a filter matches nothing", async () => {
     mockForecast.value = [sampleForecast()[2]]; // only the "ok" item
 
     const wrapper = mount(ForecastPage);
+    const overdueChip = wrapper.findAll(".filter-chip").find((c) => c.text().startsWith("Overdue"));
+    await overdueChip.trigger("click");
 
-    expect(wrapper.text()).not.toContain("maintenance item(s) overdue");
+    expect(wrapper.text()).toContain("No maintenance items match your filters.");
   });
 
-  it("sorts by asset name ascending then descending on repeated header clicks", async () => {
+  it("sorts by asset name ascending then descending", async () => {
     const wrapper = mount(ForecastPage);
-    const header = findSortHeader(wrapper, "Asset");
 
-    await header.trigger("click");
-    expect(wrapper.findAll("tbody tr td:first-child").map((td) => td.text())).toEqual([
-      "Air Conditioner",
-      "Fridge",
-      "Washing Machine",
+    await wrapper.find("#forecast-sort").setValue("asset_name");
+    expect(wrapper.findAll(".forecast-card h3").map((h) => h.text())).toEqual([
+      "Filter replacement", // Air Conditioner
+      "Coil cleaning", // Fridge
+      "Filter cleaning", // Washing Machine
     ]);
 
-    await header.trigger("click");
-    expect(wrapper.findAll("tbody tr td:first-child").map((td) => td.text())).toEqual([
-      "Washing Machine",
-      "Fridge",
-      "Air Conditioner",
+    await wrapper.find(".sort-direction-toggle").trigger("click");
+    expect(wrapper.findAll(".forecast-card h3").map((h) => h.text())).toEqual([
+      "Filter cleaning", // Washing Machine
+      "Coil cleaning", // Fridge
+      "Filter replacement", // Air Conditioner
     ]);
   });
 
-  it("sorts items with no date last, in both directions", async () => {
+  it("sorts items with no due date last, in both directions, defaulting to next due ascending", async () => {
     const wrapper = mount(ForecastPage);
-    const header = findSortHeader(wrapper, "Next due");
 
-    await header.trigger("click"); // asc
-    let names = wrapper.findAll("tbody tr td:first-child").map((td) => td.text());
-    expect(names.at(-1)).toBe("Air Conditioner");
+    let names = wrapper.findAll(".forecast-card h3").map((h) => h.text());
+    expect(names.at(-1)).toBe("Filter replacement"); // no next_due_at
 
-    await header.trigger("click"); // desc
-    names = wrapper.findAll("tbody tr td:first-child").map((td) => td.text());
-    expect(names.at(-1)).toBe("Air Conditioner");
+    await wrapper.find(".sort-direction-toggle").trigger("click"); // desc
+    names = wrapper.findAll(".forecast-card h3").map((h) => h.text());
+    expect(names.at(-1)).toBe("Filter replacement");
   });
 
   it("logs a completion with the chosen date and reloads the forecast", async () => {
     api.post.mockResolvedValue({});
     const wrapper = mount(ForecastPage);
-    const firstRow = wrapper.findAll("tbody tr")[0];
+    const card = cardByName(wrapper, "Filter cleaning");
 
-    await firstRow.find('input[type="date"]').setValue("2026-01-15");
-    await firstRow.find("button.primary").trigger("click");
+    await card.find('input[type="date"]').setValue("2026-01-15");
+    await card.find("button.primary").trigger("click");
     await flushPromises();
 
     expect(api.post).toHaveBeenCalledWith("/work-orders", {
@@ -196,9 +205,9 @@ describe("ForecastPage", () => {
   it("shows an error banner if logging a completion fails", async () => {
     api.post.mockRejectedValue(new Error("Something broke"));
     const wrapper = mount(ForecastPage);
-    const firstRow = wrapper.findAll("tbody tr")[0];
+    const card = cardByName(wrapper, "Filter cleaning");
 
-    await firstRow.find("button.primary").trigger("click");
+    await card.find("button.primary").trigger("click");
     await flushPromises();
 
     expect(wrapper.find(".error-banner").text()).toBe("Something broke");

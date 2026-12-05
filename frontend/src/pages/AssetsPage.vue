@@ -469,7 +469,7 @@ function lifeUsedInfo(a) {
       <h2>Assets</h2>
       <p v-if="assets.length === 0" class="muted">No assets yet.</p>
       <template v-else>
-        <div class="asset-toolbar">
+        <div class="list-toolbar">
           <div class="chip-group" role="group" aria-label="Category filters">
             <button
               type="button"
@@ -493,7 +493,7 @@ function lifeUsedInfo(a) {
             </button>
           </div>
 
-          <div class="asset-toolbar-controls">
+          <div class="list-toolbar-controls">
             <label class="search-field">
               <span class="sr-only">Search assets</span>
               <span class="material-symbols-outlined" aria-hidden="true">search</span>

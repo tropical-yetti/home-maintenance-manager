@@ -97,6 +97,13 @@ with its own ascending/descending toggle — all client-side over the same
 `GET /api/assets` response, no new endpoint. The create/edit form is
 unchanged.
 
+The **Forecast** page (`/`, `PLAN.md` §6, Fase 5) replaces its previous
+table + inline notification banner with a 3-stat strip (overdue/due-soon/
+low-stock-supply counts — the same numbers the old banner spelled out in
+a sentence), status filter chips, a sort control (next due / asset / last
+performed), and a card list — one card per maintenance item, each still
+exposing the same log-completion date picker and button as before.
+
 `GET /api/calendar/feed.ics` (`PLAN.md` §6, Fase 4) is a subscribable
 iCalendar feed: one all-day event per active, time-cadenced
 `MaintenancePlan`'s current `next_due_at`, and one per active `Asset`'s
