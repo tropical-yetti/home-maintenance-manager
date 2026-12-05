@@ -17,17 +17,20 @@ function monthLabel(monthStr) {
 
 const summary = ref(null);
 const forecast = ref([]);
+const assets = ref([]);
 const error = ref(null);
 const showForecastTable = ref(false);
 
 onMounted(async () => {
   try {
-    const [summaryData, forecastData] = await Promise.all([
+    const [summaryData, forecastData, assetsData] = await Promise.all([
       api.get("/budget/summary"),
       api.get("/budget/forecast?months=12"),
+      api.get("/assets"),
     ]);
     summary.value = summaryData;
     forecast.value = forecastData;
+    assets.value = assetsData;
   } catch (err) {
     error.value = err.message;
   }
@@ -39,6 +42,18 @@ const maintenanceFund = computed(() => {
   if (!summary.value) return 0;
   return Number(summary.value.opex_prev) + Number(summary.value.buffer_opex);
 });
+
+// The DS mockup's CAPEX card captions the figure with "across N assets" — not a
+// field `/budget/summary` returns, so it's derived the same way the backend itself
+// defines "excluded for lack of an estimate": active assets minus the named ones in
+// `assets_without_estimate`.
+const capexAssetCount = computed(() => {
+  if (!summary.value) return 0;
+  const activeCount = assets.value.filter((a) => a.status === "active").length;
+  return Math.max(0, activeCount - summary.value.assets_without_estimate.length);
+});
+
+const totalForecast = computed(() => forecast.value.reduce((sum, m) => sum + Number(m.total), 0));
 
 const hasUnestimatedItems = computed(() => {
   if (!summary.value) return false;
@@ -70,6 +85,15 @@ const hasAnyForecastTotal = computed(() => forecast.value.some((m) => Number(m.t
   <div>
     <div v-if="error" class="error-banner">{{ error }}</div>
 
+    <section class="page-header">
+      <div>
+        <h1>Home Budget</h1>
+        <p class="muted">
+          Monthly reserve targets and 12-month projected upkeep based on your assets and plans.
+        </p>
+      </div>
+    </section>
+
     <template v-if="summary">
       <div
         v-if="hasUnestimatedItems"
@@ -84,27 +108,38 @@ const hasAnyForecastTotal = computed(() => forecast.value.some((m) => Number(m.t
         </div>
       </div>
 
-      <div class="card">
-        <h2>Recommended monthly contribution</h2>
-        <div class="stat-grid">
-          <div class="stat-tile hero">
-            <div class="stat-label">Total</div>
-            <div class="stat-value">{{ formatMoney(summary.total) }}</div>
-          </div>
-          <div class="stat-tile">
-            <div class="stat-label">Replacement fund (CAPEX)</div>
-            <div class="stat-value">{{ formatMoney(summary.capex_mensal) }}</div>
-          </div>
-          <div class="stat-tile">
-            <div class="stat-label">Maintenance fund (OPEX + buffer)</div>
-            <div class="stat-value">{{ formatMoney(maintenanceFund) }}</div>
-            <div class="stat-sub">
-              Preventive {{ formatMoney(summary.opex_prev) }} + corrective buffer
-              {{ formatMoney(summary.buffer_opex) }}
-            </div>
-          </div>
-        </div>
+      <section class="stat-strip" aria-label="Recommended monthly contribution">
+        <article class="stat-card">
+          <header>
+            <span>Total monthly reserve</span>
+            <span class="material-symbols-outlined" aria-hidden="true">account_balance_wallet</span>
+          </header>
+          <div class="stat-value">{{ formatMoney(summary.total) }}</div>
+          <p class="muted">/ month</p>
+        </article>
+        <article class="stat-card">
+          <header>
+            <span>Replacement fund (CAPEX)</span>
+            <span class="material-symbols-outlined" aria-hidden="true">savings</span>
+          </header>
+          <div class="stat-value">{{ formatMoney(summary.capex_mensal) }}</div>
+          <p class="muted">across {{ capexAssetCount }} asset(s)</p>
+        </article>
+        <article class="stat-card">
+          <header>
+            <span>Maintenance fund (OPEX + buffer)</span>
+            <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+          </header>
+          <div class="stat-value">{{ formatMoney(maintenanceFund) }}</div>
+          <p class="muted">
+            Preventive {{ formatMoney(summary.opex_prev) }} + corrective buffer
+            {{ formatMoney(summary.buffer_opex) }}
+          </p>
+        </article>
+      </section>
 
+      <div class="card">
+        <h2>By category</h2>
         <p v-if="summary.by_category.length === 0" class="muted">
           No active assets or plans registered yet.
         </p>
@@ -133,7 +168,10 @@ const hasAnyForecastTotal = computed(() => forecast.value.some((m) => Number(m.t
       </div>
 
       <div class="card">
-        <h2>Projected disbursements (next 12 months)</h2>
+        <div class="list-header">
+          <h2>Projected disbursements (next 12 months)</h2>
+          <span v-if="hasAnyForecastTotal" class="muted">{{ formatMoney(totalForecast) }} est. total</span>
+        </div>
         <p v-if="!hasAnyForecastTotal" class="muted">
           No upcoming maintenance plans with a recurring schedule yet.
         </p>

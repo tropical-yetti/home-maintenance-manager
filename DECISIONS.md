@@ -1859,6 +1859,54 @@ Edit/Delete actions in the footer.
   (162/162) and `npm run build`.
 - **No migration** — frontend-only, no backend changes.
 
+## 2026-12-05 — Fase 5 Tarefa 4: redesign Budget
+
+Seventh page redesign under the "full DS parity" scope, and the one
+that puts into practice the exception already recorded in the
+"Fase 5 design system" entry above: **the DS mockup replaces the
+existing validated 12-month disbursement chart with a flat list of
+upcoming items — that swap is not adopted.** The chart stays, restyled
+onto the ported palette (its own CSS, `.budget-chart-*`, had been left
+on pre-redesign hardcoded hex since the Tarefa 1 token port, same as the
+rest of this page). Everything else in the mockup (page header, the
+data-completeness notice, the 3-stat contribution row) is adopted.
+
+- **`.warning-banner` restyled, not renamed** — the data-completeness
+  notice reuses the existing component rather than a mockup-named
+  equivalent (the mockup's own version uses a `secondary-container` warm
+  color this project deliberately never ported — see the token-port
+  decision's "NOT a straight copy" note). Restyled onto already-ported
+  tokens instead: `var(--surface-container-low)` background,
+  `var(--border)`, and `var(--due-soon)` for the heading (same "soft
+  warning, not critical" severity as the forecast's due-soon state) —
+  no new color tokens introduced.
+- **`.stat-grid`/`.stat-tile*` replaced with `.stat-strip`/`.stat-card`**
+  (the shared primitive every other Tarefa 4 page already uses) and
+  deleted outright as dead code once its only consumer was gone.
+- **CAPEX card's "across N assets" caption is computed, not stored.**
+  `/budget/summary` has no asset-count field, so this page now also
+  fetches `GET /api/assets` and derives the count the same way the
+  backend itself defines "excluded for lack of an estimate": active
+  assets minus the ones named in `assets_without_estimate`.
+- **A new "By category" card heading** separates the by-category
+  breakdown table (not in the mockup at all, but a real feature backing
+  `PLAN.md` §4.2.A's own completion criterion, so kept — same
+  "don't drop a real completion-criterion feature for a simpler
+  mockup" precedent as the chart above) from the stat strip, which used
+  to share one "Recommended monthly contribution" heading with it.
+- **"$X est. total" next to the chart's heading is real** — the sum of
+  all 12 forecasted months, matching the mockup's own header line for
+  its (differently-shaped) disbursements section.
+- **Existing tests kept passing without rewriting their assertions**
+  (same label text throughout — "Replacement fund (CAPEX)",
+  "Maintenance fund (OPEX + buffer)", etc.), just rescoped to look up
+  values via the new `.stat-card`s; new tests cover the real CAPEX
+  asset count and the "est. total" caption.
+- **No live-browser visual verification**, same disclosed limitation as
+  every prior frontend-only slice — verified via `npm run test`
+  (164/164) and `npm run build`.
+- **No migration** — frontend-only, no backend changes.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the

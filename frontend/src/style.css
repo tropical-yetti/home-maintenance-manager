@@ -1084,50 +1084,21 @@ tr:last-child td {
   color: var(--muted);
 }
 
+/* Budget redesign (PLAN.md §6, Fase 5, Tarefa 4): restyled onto the ported
+   palette (was hardcoded amber hex predating the DS tokens) — reuses the
+   existing --due-soon token since this is the same "soft warning, not
+   critical" severity as the forecast's due-soon state. */
 .warning-banner {
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  color: #92400e;
-  padding: 0.6rem 0.9rem;
-  border-radius: 8px;
-  margin-bottom: 1rem;
-  font-size: 0.88rem;
-}
-
-/* Budget page (PLAN.md §4.2/§6) */
-
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 1rem;
-  margin-bottom: 1rem;
-}
-
-.stat-tile {
+  background: var(--surface-container-low);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0.9rem 1rem;
-}
-
-.stat-tile .stat-label {
   color: var(--muted);
-  font-size: 0.8rem;
-  margin-bottom: 0.3rem;
+  padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius-md);
+  margin-bottom: var(--space-lg);
 }
 
-.stat-tile .stat-value {
-  font-size: 1.4rem;
-  font-weight: 700;
-}
-
-.stat-tile.hero .stat-value {
-  font-size: 2rem;
-}
-
-.stat-tile .stat-sub {
-  color: var(--muted);
-  font-size: 0.78rem;
-  margin-top: 0.3rem;
+.warning-banner strong {
+  color: var(--due-soon);
 }
 
 /* A single-series column chart (12 months of projected disbursements) — one hue
