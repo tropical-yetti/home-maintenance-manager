@@ -136,6 +136,19 @@ location, plan, provider, and meter reading; a receipt flag shows when one's
 attached. All existing form behavior (asset-filtered plan dropdown, receipt
 upload/removal, dynamic supply-usage rows) is unchanged.
 
+The **Locations** page (`/locations`, `PLAN.md` §6, Fase 5) replaces its
+previous always-visible form + flat table with a page header and "+ Add
+location" button, a 3-stat strip (top-level zones / rooms & spots /
+assigned assets, the last with a real "% mapped" computed from
+`GET /api/assets`, not the mockup's static figure), and a card grid — one
+card per top-level zone, listing its nested rooms (and any deeper
+descendants, flattened with indentation, since the data model allows more
+nesting than the mockup shows) with a per-room asset count. Creating/
+editing opens the same right-side slide-over drawer as the other
+redesigned pages; the form itself (name, optional parent) is unchanged. No
+filter/search/sort toolbar — the mockup doesn't have one for this page,
+and a flat list control doesn't fit a hierarchical card layout.
+
 `GET /api/calendar/feed.ics` (`PLAN.md` §6, Fase 4) is a subscribable
 iCalendar feed: one all-day event per active, time-cadenced
 `MaintenancePlan`'s current `next_due_at`, and one per active `Asset`'s
