@@ -141,6 +141,18 @@ and work-order data always hit the network when it's available rather
 than silently showing stale numbers. Disabled in `npm run dev`, same as
 the plugin's own default.
 
+The UI's typography (`Fraunces`/`Geologica`/`Red Hat Mono`) and icons
+(Material Symbols) load from the Google Fonts CDN at runtime (`PLAN.md`
+§6, Fase 5) — not self-hosted. This means a working internet connection
+is required for the custom type to render; without one (e.g. the
+installed PWA opened offline with no prior browser cache of those font
+files), the browser falls back to its default system font stack. Layout
+and functionality are unaffected either way — only the typography looks
+generic instead of styled. The service worker's precache is scoped to
+the app's own built assets only (see above), so these third-party font
+requests are never part of the offline guarantee, consistent with
+`/api/*` also never being cached.
+
 The navigation shell adapts to three breakpoints (`PLAN.md` §5.1): a fixed
 bottom nav bar on mobile (<768px), a toggleable drawer on tablet
 (768–1024px), and the full top bar on desktop (>1024px).

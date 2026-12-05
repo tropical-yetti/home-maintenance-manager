@@ -1,13 +1,53 @@
 :root {
   color-scheme: light;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  --border: #d9dce1;
-  --muted: #6b7280;
-  --accent: #2563eb;
-  --overdue: #dc2626;
+
+  /* Typography (DECISIONS.md, "Meadow & Paper" design system): Fraunces for
+     headings, Geologica for UI/body text, Red Hat Mono for figures/dates.
+     Loaded from the Google Fonts CDN (index.html) — not self-hosted, see
+     DECISIONS.md for the offline-fallback consequence. */
+  --font-display: "Fraunces", serif;
+  --font-body: "Geologica", sans-serif;
+  --font-mono: "Red Hat Mono", monospace;
+  font-family: var(--font-body);
+
+  /* Spacing scale (not yet retrofitted into every existing rule — available
+     for the page-by-page redesign slices to adopt incrementally). */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-section: 48px;
+  --space-page-margin: 24px;
+
+  /* Shape scale (same incremental-adoption note as spacing above). */
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  /* Motion curves (same incremental-adoption note). */
+  --motion-state-change: 120ms ease-out;
+  --motion-surface-enter: 240ms cubic-bezier(0.2, 0, 0, 1);
+  --motion-surface-exit: 160ms cubic-bezier(0.3, 0, 1, 1);
+
+  /* Color — ported from the DS's light palette. --overdue/--due-soon/--ok are
+     NOT a straight copy of the DS's own error/warning/success trio: that
+     combination fails this project's own CVD/normal-vision separation
+     checks (validated via the dataviz skill's validate_palette.js). Keeping
+     the app's existing due-soon amber alongside the DS's error red and
+     success green passes every check — see DECISIONS.md for the exact
+     validation output. */
+  --surface: #fafaf5;
+  --surface-container-low: #f4f4ef;
+  --border: #c6c8b8;
+  --muted: #45483c;
+  --accent: #33450d;
+  --overdue: #ba1a1a;
   --due-soon: #d97706;
-  --ok: #16a34a;
-  --unscheduled: #6b7280;
+  --ok: #2e6f40;
+  --unscheduled: #76786b;
 }
 
 * {
@@ -20,9 +60,32 @@ html {
 
 body {
   margin: 0;
-  background: #f5f6f8;
-  color: #1f2328;
+  background: var(--surface);
+  color: #1a1c19;
   overflow-x: hidden;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+
+/* Material Symbols glyphs render through a ligature font (loaded in index.html)
+   rather than an SVG icon set — no component uses it yet (that starts with the
+   Assets redesign), but the sizing/alignment rule belongs with the other global
+   type rules, not scattered into whichever page first needs an icon. */
+.material-symbols-outlined {
+  font-family: "Material Symbols Outlined";
+  font-weight: normal;
+  font-style: normal;
+  display: inline-block;
+  line-height: 1;
+  width: 1em;
+  height: 1em;
+  overflow: hidden;
+  vertical-align: middle;
 }
 
 /* Three breakpoints per PLAN.md §5.1: desktop (>1024px, the default below) keeps the
@@ -197,7 +260,7 @@ body {
 .nav-link.active {
   color: var(--accent);
   border-color: var(--accent);
-  background: #eff4ff;
+  background: var(--surface-container-low);
 }
 
 .nav-badge {
@@ -628,7 +691,7 @@ tr:last-child td {
   margin-bottom: 0.25rem;
   font-size: 0.75rem;
   font-weight: 600;
-  color: #1f2328;
+  color: #1a1c19;
   white-space: nowrap;
 }
 
@@ -637,7 +700,7 @@ tr:last-child td {
   bottom: 100%;
   left: 50%;
   transform: translate(-50%, -6px);
-  background: #1f2328;
+  background: #1a1c19;
   color: #fff;
   padding: 0.5rem 0.65rem;
   border-radius: 6px;

@@ -1389,6 +1389,81 @@ open, plus two new library choices.
   both documentation for the Fase 5 roadmap written into `PLAN.md`;
   implementation starts in a separate slice/PR.
 
+## 2026-12-04 — Fase 5 Tarefa 1: port design tokens (colors, type, spacing, radii, motion)
+
+First Fase 5 implementation slice. Scope deliberately kept to the token
+layer plus the few global rules that automatically pick it up — not a
+page-by-page visual rewrite (that's Tarefas 2-4).
+
+- **Color values updated in place, same variable names.** Every existing
+  component class already consumes `var(--accent)`, `var(--overdue)`,
+  etc. by name — so updating only the `:root` values re-themes the whole
+  app without touching a single component selector. `--accent` → DS
+  `primary` (`#33450d`, olive); `--border` → DS `outline-variant`
+  (`#c6c8b8`); `--muted` → DS `on-surface-variant` (`#45483c`); page
+  background (`body`) → DS `surface` (`#fafaf5`, was `#f5f6f8`). Two new
+  vars added for reuse: `--surface` and `--surface-container-low`
+  (`#f4f4ef`, used for the nav-active pill background, replacing a
+  hardcoded light-blue `#eff4ff` that would have clashed with the new
+  olive accent).
+- **`--overdue`/`--due-soon`/`--ok` are NOT a straight copy of the DS's
+  own `error`/`warning`/`success` trio.** Ran that trio
+  (`#BA1A1A,#B26306,#2E6F40`) through the dataviz skill's
+  `validate_palette.js` — it **fails** both CVD separation (worst pair
+  ΔE 5.3) and the normal-vision floor (worst pair ΔE 12.9, below the
+  15 floor). The DS mockups never actually applied `error` or `warning`
+  to anything (confirmed in the earlier Tailwind-decision entry), so
+  this pairing was never battle-tested by the tool that produced it.
+  Tried keeping the app's existing due-soon amber (`#d97706`) instead of
+  the DS's own warning value, paired with the DS's error red (`#BA1A1A`,
+  for `--overdue`) and success green (`#2E6F40`, for `--ok`) — that
+  combination **passes every check** (CVD separation, normal-vision
+  floor, lightness band, chroma floor, contrast). `--unscheduled` moved
+  off its old literal duplicate of `--muted` to the DS's own `outline`
+  (`#76786b`), since a status badge (white text on a colored background)
+  and a plain muted-text color have different contrast needs even though
+  they happened to share one value before.
+  - Contrast spot-checks (white text on each status color, the
+    use every status badge needs): overdue 6.46:1, ok 6.06:1,
+    unscheduled 4.50:1 — all comfortably clear 3:1. Due-soon (unchanged
+    amber) sits at 3.19:1, which was already true before this slice —
+    not a regression, and left for the dedicated accessibility-review
+    slice (Tarefa 8) to address holistically rather than patched
+    piecemeal here.
+- **Typography, spacing, radii, and motion are defined as new CSS
+  variables but NOT yet retrofitted into every existing rule** — that's
+  intentionally deferred to the page-by-page redesign slices (Tarefas 3
+  and 4), to keep this slice reviewable as "swap the token layer," not
+  "rewrite the whole stylesheet at once." The one global rule added:
+  `h1, h2, h3 { font-family: var(--font-display); }` and
+  `body { font-family: var(--font-body); }` — both apply automatically
+  to markup that already exists, no template changes needed, and give an
+  immediately visible confirmation that the slice did something besides
+  color.
+- **Fonts/icons confirmed via Google Fonts CDN, not self-hosted** (per
+  the Fase 5 roadmap decision) — added to `index.html` with
+  `rel="preconnect"` hints, matching the DS mockups' exact font query
+  string (only the weights the DS actually specifies). The offline
+  consequence is documented in `README.md` next to the existing PWA
+  paragraph.
+- **PWA icons regenerated** (`frontend/public/icon.svg`,
+  `icon-maskable.svg`, and their rasterized PNGs) with the new accent
+  color (`#2563eb` → `#33450d`) via the same Inkscape CLI rasterization
+  used when the icons were first created — otherwise the home-screen
+  icon would still be the old blue after every in-app surface turned
+  olive. `vite.config.js`'s manifest `theme_color`/`background_color`
+  and `index.html`'s `<meta name="theme-color">` updated to match, same
+  as the precedent already noted when the icons were first created.
+- **No live-browser visual verification** — no browser/screenshot tool
+  available in this environment. Verified via: `npm run test` (148/148,
+  unchanged, since no component logic was touched — only CSS variables
+  and two SVG files), `npm run build` (inspected the built
+  `manifest.webmanifest` and `dist/index.html` directly to confirm the
+  new colors and font `<link>` tags landed correctly), and the
+  `validate_palette.js` contrast/CVD checks above in lieu of an eyeball
+  pass.
+- **No migration** — frontend-only, no backend changes.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the
