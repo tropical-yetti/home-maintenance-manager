@@ -1271,6 +1271,124 @@ now.
   cleanly with the scheduler enabled, and that `/api/health` and
   `/api/forecast` keep responding normally.
 
+## 2026-12-04 — Fase 5 design system: port tokens, don't adopt Tailwind
+
+The user had an external AI UI tool produce a candidate design system
+("Meadow & Paper" — warm olive/amber palette, `Fraunces`/`Geologica`/
+`Red Hat Mono` type, pill shapes) as static Tailwind-CDN HTML mockups
+under `.ds/` (gitignored, not part of the repo — the mockups are
+reference models only and will be deleted once their styles are ported
+into the real Vue app).
+
+- **Decision: do not add Tailwind CSS as a build dependency.** The
+  mockups use Tailwind utility classes directly in markup, which would
+  make porting them nearly copy-paste — but the app already has a
+  working, small, single-file CSS-vars system
+  (`frontend/src/style.css`) with named component classes
+  (`.review-table`, `.budget-chart-bar`, `.stat-tile`, etc.) shared
+  across pages. Adopting Tailwind means a second styling paradigm
+  living alongside that system, plus a new build-pipeline dependency
+  (PostCSS/content-scanning config) — for an app that has deliberately
+  stayed dependency-light everywhere else in this project (hand-rolled
+  iCalendar generation, no chart library for the Budget page, etc.).
+  The DS's tokens (colors, type scale, spacing, radii, motion curves)
+  get ported in as more CSS custom properties instead, and each DS
+  component pattern (button, card, chip, input, drawer) gets translated
+  into a named CSS class by hand — a bounded, one-time cost, not an
+  ongoing one.
+  - **Tradeoffs weighed:**
+    - *Against adopting Tailwind* — no new build dependency; one
+      styling paradigm instead of two; the existing CSS-var convention
+      already gives most of a token system's consistency benefit; no
+      risk of inheriting the mockups' production-unsafe Tailwind Play
+      CDN usage into the real build.
+    - *Cost of not adopting it* — translating ~5-6 DS component
+      patterns from Tailwind utility markup into hand-written classes is
+      extra upfront work (one-time); no structural guardrail against an
+      off-scale spacing/color value creeping in later (relies on
+      self-discipline, same as today); slightly slower iteration for
+      one-off layout tweaks going forward (a new class/var vs. an
+      inline utility).
+  - On balance, judged not worth it for a small, single-maintainer,
+    slowly-growing app that already has a working convention.
+- **Two gaps found in the DS mockups must be preserved, adapted to the
+  new visual style, not dropped:**
+  - **No "overdue" status color appears anywhere in any of the 16
+    mockup files** (confirmed by grep — the `error`/`error-container`
+    tokens are declared in every file's Tailwind config but never
+    actually applied to an element). Overdue-wins-over-everything-else
+    is the app's core alerting behavior (`PLAN.md` §4.1) — this state
+    needs its own deliberate visual treatment under the new palette,
+    it wasn't handed over by the tool.
+  - **The Budget page mock replaces the existing validated 12-month
+    disbursement bar chart** (built with the dataviz skill: validated
+    palette, hover tooltips, table-view fallback) **with a flat list of
+    upcoming items.** The chart stays — it satisfies `PLAN.md` §4.2.B's
+    own completion criterion — restyled to the new palette, not
+    replaced by the simpler list.
+- **Other mismatches noted at the time** (nav breakpoints, fonts, Assets
+  layout) **were resolved in the Fase 5 roadmap decision below** — see
+  that entry instead of treating this bullet as still open.
+
+## 2026-12-04 — Fase 5 roadmap: nav, fonts, i18n library, export formats
+
+Follow-up to the Tailwind decision above, made while writing the Fase 5
+section of `PLAN.md` (§6). Resolves the mismatches that entry had left
+open, plus two new library choices.
+
+- **Navigation: unify mobile and tablet on hamburger + drawer.** Tablet
+  (768-1024px) already has this pattern in `style.css`; mobile's bottom
+  nav bar is replaced by the same drawer, under one navigation
+  breakpoint (`max-width: 1024px`) instead of three separate nav
+  containers. `768px` stays as the **content-layout** breakpoint it
+  already is elsewhere in the file (`.timeline-table`/`.timeline-cards`,
+  `.review-table`/`.review-cards`, the WorkOrder bottom sheet) — nav
+  pattern and content layout are independent axes, not the same
+  breakpoint doing double duty.
+- **Fonts/icons: keep loading from Google Fonts CDN, don't self-host**
+  (reverses the previous entry's "should self-host instead" note — the
+  user explicitly chose to keep the CDN dependency as-is, same as the
+  mockups). Consequence to document in the README alongside the
+  existing PWA paragraph: the app now depends on
+  `fonts.googleapis.com`/`fonts.gstatic.com` at runtime for its custom
+  typography; without connectivity (e.g. the installed PWA opened
+  offline with no prior browser HTTP cache of those font files), it
+  falls back to the system font stack — layout and function are
+  unaffected, only the typography looks generic. This is consistent
+  with the already-existing decision not to let the service worker
+  precache anything outside the local static build (no `runtimeCaching`
+  for `/api/*` either) — third-party origins were never going to be
+  precached regardless.
+- **i18n library: `vue-i18n`**, not a hand-rolled dictionary + `Intl`.
+  Chosen over hand-rolling because pluralization/interpolation rules are
+  exactly the kind of "many subtle rules" problem this project has
+  already decided not to reinvent elsewhere (same reasoning as adding
+  `apscheduler` instead of a hand-written scheduler loop). `en-US` and
+  `pt-BR` ship first; both have simple two-form pluralization, so this
+  would have been tractable by hand too — the deciding factor was
+  avoiding reinventing a well-solved problem, not necessity.
+- **PDF export library: WeasyPrint**, not ReportLab. Chosen because the
+  PDF report needs to look like the DS (`PLAN.md` §6 Fase 5) —
+  WeasyPrint renders real HTML/CSS, so the report can reuse the same
+  color/font tokens as the web UI directly, and stays easy to keep in
+  sync if the DS changes later. Cost accepted: WeasyPrint needs native
+  libraries (Pango, Cairo, GDK-Pixbuf) that `python:3.12-slim`
+  (`backend/Dockerfile`'s base image) doesn't have — an `apt-get
+  install` layer needs adding there, and the equivalent system packages
+  need documenting in the README for anyone running the backend outside
+  Docker. ReportLab (pure Python, no native deps) was the alternative,
+  rejected because matching the DS's look by hand-coding drawing
+  commands is more work and drifts out of sync with the web UI over
+  time.
+- **XLSX export: `openpyxl`** (new dependency, pure Python, no native
+  libs) — hand-rolling the `.xlsx` zipped-XML format isn't reasonable,
+  unlike the iCalendar feed's plain-text format. **CSV/zip export**: no
+  new dependency — Python's stdlib `csv` and `zipfile` cover a one-file-
+  per-section archive with no need for a library.
+- **No migration, no code yet** — this and the Tailwind entry above are
+  both documentation for the Fase 5 roadmap written into `PLAN.md`;
+  implementation starts in a separate slice/PR.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the
