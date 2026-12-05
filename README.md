@@ -229,17 +229,22 @@ hamburger-triggered drawer on mobile and tablet alike (<1024px), and the
 full top bar on desktop (>1024px). The 768px breakpoint used elsewhere in
 the app (grids, cards vs. tables) is unrelated to navigation.
 
-The **Budget** page (`/budget`, `PLAN.md` §4.2/§6) consumes `budget/summary`
-and `budget/forecast`: a recommended-monthly-contribution card split into
-Replacement fund (CAPEX) and Maintenance fund (OPEX + buffer), a
-by-category breakdown table, a warning banner naming any asset/plan
-excluded for lack of an estimate, and a single-color column chart of the
-next 12 months' projected disbursements (hover/focus a bar for the exact
-amount and which plans are due that month; a "Show as table" toggle
-exposes the same data without hovering). No chart library — a plain
-CSS/SVG-free column chart, since one widget doesn't justify a new
-dependency. `budget/history` has no UI consumption yet (see
-`DECISIONS.md`).
+The **Budget** page (`/budget`, `PLAN.md` §4.2/§6, Fase 5) consumes
+`budget/summary`, `budget/forecast`, and (new in the Fase 5 redesign)
+`GET /api/assets`: a page header, a data-completeness notice naming any
+asset/plan excluded for lack of an estimate, a 3-stat strip (total
+monthly reserve / Replacement fund (CAPEX), captioned with a real count
+of active assets contributing an estimate / Maintenance fund (OPEX +
+buffer)), a by-category breakdown table, and the existing single-color
+column chart of the next 12 months' projected disbursements — now
+captioned with the real sum of all 12 months as "est. total", matching
+the DS mockup's own header line. The DS mockup itself replaces this
+chart with a flat list; it's kept (just restyled onto the ported
+palette), per the standing decision in `DECISIONS.md` that this chart
+(hover/focus tooltips, a validated palette, a "Show as table" toggle,
+no new charting dependency) satisfies `PLAN.md` §4.2.B's own completion
+criterion and isn't dropped for a simpler mockup. `budget/history` has
+no UI consumption yet (see `DECISIONS.md`).
 
 The **Annual Review** page (`/annual-review`, `PLAN.md` §6, Fase 4) is a
 once-a-year batch-edit assistant for every active asset's

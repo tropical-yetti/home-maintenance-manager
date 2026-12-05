@@ -32,15 +32,20 @@ function sampleForecastMonth(overrides = {}) {
   };
 }
 
-async function mountPage({ summary = sampleSummary(), forecast = [] } = {}) {
+async function mountPage({ summary = sampleSummary(), forecast = [], assets = [] } = {}) {
   api.get.mockImplementation((path) => {
     if (path === "/budget/summary") return Promise.resolve(summary);
     if (path === "/budget/forecast?months=12") return Promise.resolve(forecast);
+    if (path === "/assets") return Promise.resolve(assets);
     return Promise.resolve([]);
   });
   const wrapper = mount(BudgetPage);
   await flushPromises();
   return wrapper;
+}
+
+function statValue(wrapper, label) {
+  return wrapper.findAll(".stat-card").find((c) => c.text().includes(label)).find(".stat-value").text();
 }
 
 describe("BudgetPage", () => {
@@ -51,11 +56,22 @@ describe("BudgetPage", () => {
   it("shows the recommended monthly contribution split into replacement and maintenance funds", async () => {
     const wrapper = await mountPage();
 
-    expect(wrapper.text()).toContain("150.00");
-    expect(wrapper.text()).toContain("Replacement fund (CAPEX)");
-    expect(wrapper.text()).toContain("100.00");
-    expect(wrapper.text()).toContain("Maintenance fund (OPEX + buffer)");
-    expect(wrapper.text()).toContain("50.00"); // 40.00 opex + 10.00 buffer
+    expect(statValue(wrapper, "Total monthly reserve")).toBe("150.00");
+    expect(statValue(wrapper, "Replacement fund (CAPEX)")).toBe("100.00");
+    expect(statValue(wrapper, "Maintenance fund (OPEX + buffer)")).toBe("50.00"); // 40.00 opex + 10.00 buffer
+  });
+
+  it("captions the CAPEX card with the real count of active assets contributing an estimate", async () => {
+    const wrapper = await mountPage({
+      summary: sampleSummary({ assets_without_estimate: ["Old fridge"] }),
+      assets: [
+        { id: 1, name: "Old fridge", status: "active" },
+        { id: 2, name: "Dishwasher", status: "active" },
+        { id: 3, name: "Retired heater", status: "inactive" },
+      ],
+    });
+
+    expect(wrapper.text()).toContain("across 1 asset(s)");
   });
 
   it("shows the by-category breakdown table", async () => {
@@ -109,6 +125,17 @@ describe("BudgetPage", () => {
     expect(bars[0].attributes("aria-label")).toContain("Dec 2026");
     expect(bars[0].attributes("aria-label")).toContain("Car (Oil change)");
     expect(bars[1].attributes("aria-label")).toContain("nothing due");
+  });
+
+  it("shows the real sum of all forecasted months as the est. total caption", async () => {
+    const wrapper = await mountPage({
+      forecast: [
+        sampleForecastMonth({ month: "2026-12", total: "80.00" }),
+        sampleForecastMonth({ month: "2027-01", total: "20.00" }),
+      ],
+    });
+
+    expect(wrapper.text()).toContain("100.00 est. total");
   });
 
   it("labels only the tallest bar directly with its value", async () => {
