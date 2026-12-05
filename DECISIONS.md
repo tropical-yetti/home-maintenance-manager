@@ -1668,6 +1668,51 @@ the scope difference the user's "Total" choice was specifically about.
   (151/151) and `npm run build`.
 - **No migration** — frontend-only, no backend changes.
 
+## 2026-12-05 — Fase 5 Tarefa 4: redesign Supplies
+
+Third page redesign under the "full DS parity" scope. Reuses the
+drawer-form pattern from Maintenance Plans verbatim, and the Assets grid
+CSS classes (`.asset-grid`/`.asset-card`) as-is — this card's shape
+(header with a status badge, body lines, a footer) happens to match
+Assets' closely enough that no new card CSS was needed, unlike Forecast
+and Maintenance Plans which each got their own.
+
+- **"Low stock" has no stored threshold on `Supply` itself** — the DS
+  mock's "Low or out of stock" status assumes a per-item reorder
+  threshold, but the real low-stock concept in this app
+  (`MaintenancePlanSupply.default_quantity`, used by the Forecast's
+  `missing_supplies` alert) lives on the *link* between a supply and a
+  plan, not on the supply — and a supply can be linked to several plans
+  with different thresholds. Adapted to a status this page's own data
+  can actually support: **Out of stock** (`quantity_in_stock === 0`,
+  unambiguous), **In stock** (`> 0`), and **Untracked**
+  (`quantity_in_stock IS NULL`, meaningfully different from "zero" — a
+  supply nobody has started counting yet) — no new field, no migration.
+- **"Linked to plans" is real, read via a new fetch, not written here.**
+  `GET /api/maintenance-plan-supplies` (unfiltered) already exists but
+  had zero frontend consumers (per the earlier decision to ship that
+  join table "API-only first"). This page now reads it once to count
+  distinct `supply_id`s — read-only, no UI for creating/editing those
+  links is added, keeping that part of the earlier decision intact.
+- **Quantity quick-adjust (+/- stepper on each card) is wired to the
+  real `PUT /supplies/{id}` endpoint**, immediately persisting, floored
+  at 0 — matching the mock's interaction closely because it's a genuine
+  shortcut for an already-editable field, not a new capability. Disabled
+  when `quantity_in_stock` is `null` (untracked) rather than silently
+  turning "no data" into "zero".
+- **New `.qty-stepper`/`.qty-value` CSS** — distinct from the existing
+  `.stepper` (used in the Work Order form's supply-usage rows), which
+  wraps an *editable* number input rather than a plain read-only value.
+- **Existing tests rewritten** the same way as the previous two
+  redesigns: drawer opened before interacting with the form, cards
+  looked up by supply name. New tests cover the stock-status badges, the
+  linked-to-plans count, the quantity stepper (including the zero
+  floor), the stock filter chips, and the search box.
+- **No live-browser visual verification**, same disclosed limitation as
+  every prior frontend-only slice — verified via `npm run test`
+  (156/156) and `npm run build`.
+- **No migration** — frontend-only, no backend changes.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the

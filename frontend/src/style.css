@@ -698,6 +698,29 @@ h3 {
   text-align: center;
 }
 
+/* Supplies redesign (PLAN.md §6, Fase 5, Tarefa 4): a read-only quantity display
+   (not an editable input, unlike .stepper above) flanked by +/- buttons that PUT
+   the adjusted quantity straight away — the DS mockup's quick-adjust pattern. */
+.qty-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.qty-stepper button {
+  width: 1.8rem;
+  height: 1.8rem;
+  padding: 0;
+  border-radius: var(--radius-full);
+  line-height: 1;
+}
+
+.qty-value {
+  font-family: var(--font-mono);
+  min-width: 2.5rem;
+  text-align: center;
+}
+
 @media (max-width: 767px) {
   .wo-sheet-overlay {
     align-items: flex-end;
