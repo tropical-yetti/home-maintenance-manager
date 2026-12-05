@@ -1551,6 +1551,76 @@ this page.
   to the nav breakpoint from the previous slice).
 - **No migration** — frontend-only, no backend changes.
 
+## 2026-12-05 — Fase 5 Tarefa 4 scope: full DS mockup parity, page by page
+
+Before starting Tarefa 4 (the remaining 8 pages), the user chose "Total:
+paridade com os mockups do DS" over two lighter options — each page
+redesign should follow its DS mockup as closely as the app's real data
+model allows, including replacing always-visible forms with slide-over
+drawers where the mockup has one. This supersedes the lighter,
+case-by-case approach used for Assets (Tarefa 3), whose form was
+deliberately left as a visible card rather than converted to a drawer —
+that decision predates this one and isn't retrofitted retroactively; a
+drawer-ification of Assets' form (and any other now-inconsistent page)
+is deferred to its own future slice if full cross-page consistency ends
+up mattering, rather than reopening an already-merged PR.
+
+## 2026-12-05 — Fase 5 Tarefa 4: redesign Forecast
+
+First page redesign under the "full DS parity" scope above. Replaces the
+plain table + inline notification banner with the DS mockup's page
+header, 3-stat strip, filter chips, and card list — adapted wherever the
+mockup's content doesn't correspond to real data.
+
+- **Stat strip uses real, already-computed numbers**, not the mockup's
+  invented ones. The mock shows "Due this month" / "Next 90 days" /
+  "Estimated upkeep ($)" — none of which this app's forecast endpoint can
+  back (no month-bucketed due dates, no upkeep-cost estimate). Reused the
+  existing `overdueCount`/`dueSoonCount`/`missingSupplyCount` instead —
+  the exact same three numbers the old inline banner already spelled
+  out in a sentence, now as three cards.
+- **Filter chips use the real `status` field**
+  (overdue/due_soon/ok/unscheduled), not the mock's `seasonal`/`warranty`
+  categories — this app has no such classification for maintenance
+  plans.
+- **Card icons are keyed by `status`, not by asset category.** The mock
+  hand-picks an icon per specific appliance (a washer icon, a dishwasher
+  icon); the forecast endpoint only returns `asset_name`, no category, so
+  reusing Assets' per-category icon idea wasn't possible here without a
+  new field. A status icon (warning/schedule/check_circle/event_busy) is
+  grounded in data the endpoint actually returns.
+- **No "Schedule checkup" drawer.** The mock's drawer creates an ad hoc
+  maintenance task from the Forecast page itself — this app has no such
+  capability; new maintenance items are created from the Maintenance
+  Plans page, tied to an asset with a structured interval. Forecast never
+  had a create form to begin with, so there's nothing to drawer-ify here
+  (unlike, e.g., Maintenance Plans or Work Orders, which do have one and
+  will get the drawer treatment in their own slices).
+- **`.near-dot` and the whole `SortableHeader` component are now dead
+  code, removed.** The near-dot (a small marker next to overdue/due-soon
+  item names) is redundant with the new status badge and icon; the
+  column-header click-to-sort UI has no columns left to click once the
+  table became a card list, replaced by the same select+toggle sort
+  control introduced for Assets (`.sort-control`/`.sort-direction-toggle`,
+  reused verbatim). `SortableHeader.vue` had no other consumer, so it and
+  its test were deleted outright rather than left orphaned.
+- **Sort now defaults to "next due, ascending"** instead of the previous
+  unsorted/natural API order — the most useful default for a forecast
+  view (soonest first). Existing tests were rewritten to look cards up by
+  maintenance item name (a `cardByName` helper, same pattern as Assets)
+  instead of by position, since sorting makes list order dynamic now.
+- **`.list-toolbar`/`.list-toolbar-controls`/`.chip-group`/`.filter-chip`/
+  `.sort-control`/`.sort-direction-toggle`/`.sr-only` (built for Assets)
+  were renamed from their Assets-specific names (`.asset-toolbar*`) to
+  generic ones and reused as-is** — same toolbar shape, different data.
+  New `.page-header`/`.stat-strip`/`.stat-card` primitives are generic
+  too, meant for reuse by the remaining Tarefa 4 pages that have their
+  own real summary numbers to show.
+- **No live-browser visual verification**, same disclosed limitation as
+  every prior frontend-only slice — verified via `npm run test`
+  (148/148) and `npm run build`.
+- **No migration** — frontend-only, no backend changes.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the
