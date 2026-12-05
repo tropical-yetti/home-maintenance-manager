@@ -14,8 +14,8 @@ export default defineConfig({
         name: "Home Maintenance Manager",
         short_name: "HMM",
         description: "Track assets, maintenance plans, work orders, and the household budget they drive.",
-        theme_color: "#2563eb",
-        background_color: "#f5f6f8",
+        theme_color: "#33450d",
+        background_color: "#fafaf5",
         display: "standalone",
         start_url: "/",
         icons: [
