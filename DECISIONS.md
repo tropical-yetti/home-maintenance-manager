@@ -1464,6 +1464,39 @@ page-by-page visual rewrite (that's Tarefas 2-4).
   pass.
 - **No migration** — frontend-only, no backend changes.
 
+## 2026-12-05 — Fase 5 Tarefa 2: unify mobile/tablet nav on hamburger + drawer
+
+Second Fase 5 slice, per the roadmap decision above. Collapses the nav
+shell's three breakpoint-selected containers (`top-nav`/`drawer`/`bottom-nav`)
+into two (`top-nav`/`drawer`).
+
+- **One navigation breakpoint (`max-width: 1024px`), not two.** The
+  previous tablet-only drawer rule (`768px`-`1024px`) and the mobile-only
+  bottom-nav rule (`<768px`) are merged: anything narrower than 1024px now
+  gets the hamburger + drawer that tablet already had. `.bottom-nav` is
+  removed from both `App.vue` and `style.css` — there's no longer a third
+  nav container to toggle between.
+- **768px is now exclusively the content-layout breakpoint** it already
+  was for the Almanac timeline (`.timeline-table`/`.timeline-cards`), the
+  Annual Review grid (`.review-table`/`.review-cards`), and the WorkOrder
+  bottom sheet — none of those rules were touched, since they select
+  content layout, not which nav container is visible. Nav pattern and
+  content layout are now visibly independent axes in the CSS, not two
+  concerns sharing one breakpoint by coincidence.
+- **The bottom nav's `padding-bottom` clearance hack on `.app-shell`**
+  (reserving space so content never sat under the fixed bar) is removed
+  along with it — the drawer is an overlay, not a layout participant, so
+  no replacement spacing is needed.
+- **`App.test.js`** updated: the "separate top/drawer/bottom nav
+  containers" test now asserts `.bottom-nav` doesn't exist instead of
+  asserting it has 9 links; the drawer open/close/navigate-closes tests
+  were already container-agnostic (they only ever exercised `.drawer`)
+  and needed no changes.
+- **No live-browser visual verification**, same disclosed limitation as
+  every prior frontend-only slice — verified via `npm run test` (148/148)
+  and `npm run build`, plus a manual read of the merged breakpoint CSS.
+- **No migration** — frontend-only, no backend changes.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the

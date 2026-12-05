@@ -88,13 +88,15 @@ h3 {
   vertical-align: middle;
 }
 
-/* Three breakpoints per PLAN.md §5.1: desktop (>1024px, the default below) keeps the
-   existing full top bar ("barra superior completa" is explicitly an allowed desktop
-   option, so no desktop-specific override is needed); tablet (768-1024px) switches to
-   a compact top bar plus a retractable drawer; mobile (<768px) switches to a fixed
-   bottom nav bar instead of any top bar. Only the drawer's open/closed state is
-   tracked in JS (App.vue) — which of the three nav containers is visible is decided
-   purely by these media queries, not by detecting the viewport in script. */
+/* PLAN.md §6, Fase 5, Tarefa 2: a single navigation breakpoint at <1024px — desktop
+   (the default below) keeps the full top bar; mobile and tablet alike switch to a
+   compact top bar plus a hamburger-triggered drawer (previously tablet-only, with
+   mobile instead using a fixed bottom nav bar, now removed — unifying nav into two
+   states instead of three). This is independent of the 768px breakpoint used
+   elsewhere in this file for content layout (grids, cards vs. tables). Only the
+   drawer's open/closed state is tracked in JS (App.vue) — which of the two nav
+   containers is visible is decided purely by this media query, not by detecting the
+   viewport in script. */
 
 .app-shell {
   max-width: 1080px;
@@ -132,11 +134,7 @@ h3 {
   display: none;
 }
 
-.bottom-nav {
-  display: none;
-}
-
-@media (min-width: 768px) and (max-width: 1024px) {
+@media (max-width: 1024px) {
   .app-header {
     margin-bottom: 1rem;
   }
@@ -192,37 +190,11 @@ h3 {
 @media (max-width: 767px) {
   .app-shell {
     padding: 1rem;
-    /* Leaves room so page content never sits under the fixed bottom nav. */
-    padding-bottom: calc(1rem + 56px + env(safe-area-inset-bottom, 0px));
   }
 
   .app-header h1 {
     font-size: 1.2rem;
     margin-bottom: 0;
-  }
-
-  .top-nav {
-    display: none;
-  }
-
-  .bottom-nav {
-    display: flex;
-    gap: 0.25rem;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    padding: 0.4rem 0.5rem calc(0.4rem + env(safe-area-inset-bottom, 0px));
-    background: #fff;
-    border-top: 1px solid var(--border);
-    z-index: 21;
-  }
-
-  .bottom-nav .nav-link {
-    flex: 0 0 auto;
-    white-space: nowrap;
   }
 
   .card {

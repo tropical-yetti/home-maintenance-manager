@@ -86,14 +86,14 @@ describe("App", () => {
     expect(wrapper.find(".nav-badge").text()).toBe("2");
   });
 
-  it("renders separate top, drawer, and bottom nav containers, each with every link", async () => {
+  it("renders separate top and drawer nav containers, each with every link", async () => {
     const router = testRouter();
     const wrapper = mount(App, { global: { plugins: [router] } });
     await router.isReady();
 
     expect(wrapper.find(".top-nav").findAll(".nav-link")).toHaveLength(9);
     expect(wrapper.find(".drawer").findAll(".nav-link")).toHaveLength(9);
-    expect(wrapper.find(".bottom-nav").findAll(".nav-link")).toHaveLength(9);
+    expect(wrapper.find(".bottom-nav").exists()).toBe(false);
   });
 
   it("the drawer starts closed, opens on toggle, and closes on overlay click", async () => {

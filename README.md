@@ -153,9 +153,10 @@ the app's own built assets only (see above), so these third-party font
 requests are never part of the offline guarantee, consistent with
 `/api/*` also never being cached.
 
-The navigation shell adapts to three breakpoints (`PLAN.md` §5.1): a fixed
-bottom nav bar on mobile (<768px), a toggleable drawer on tablet
-(768–1024px), and the full top bar on desktop (>1024px).
+The navigation shell adapts to a single breakpoint (`PLAN.md` §6, Fase 5): a
+hamburger-triggered drawer on mobile and tablet alike (<1024px), and the
+full top bar on desktop (>1024px). The 768px breakpoint used elsewhere in
+the app (grids, cards vs. tables) is unrelated to navigation.
 
 The **Budget** page (`/budget`, `PLAN.md` §4.2/§6) consumes `budget/summary`
 and `budget/forecast`: a recommended-monthly-contribution card split into
