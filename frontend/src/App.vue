@@ -22,7 +22,7 @@ const upcomingCount = computed(
   () => forecast.value.filter((f) => f.status === "overdue" || f.status === "due_soon").length
 );
 
-// Drawer only applies at tablet widths (768-1024px, see style.css) — CSS hides the
+// Drawer applies at mobile+tablet widths (<1024px, see style.css) — CSS hides the
 // toggle button itself outside that range, so there's no mobile/desktop state to track.
 const drawerOpen = ref(false);
 
@@ -86,20 +86,5 @@ onUnmounted(() => clearInterval(pollInterval));
     <main class="app-main">
       <router-view />
     </main>
-
-    <nav class="bottom-nav">
-      <router-link
-        v-for="item in navItems"
-        :key="item.to"
-        :to="item.to"
-        class="nav-link"
-        active-class="active"
-      >
-        {{ item.label }}
-        <span v-if="item.to === '/' && upcomingCount > 0" class="nav-badge">{{
-          upcomingCount
-        }}</span>
-      </router-link>
-    </nav>
   </div>
 </template>
