@@ -69,6 +69,12 @@ function deleteButton(card) {
   return card.findAll("button").find((b) => b.text() === "Delete");
 }
 
+// The form only renders once the drawer is open — either via the "+ Add asset"
+// button or by editing an existing card.
+async function openNewAssetForm(wrapper) {
+  await wrapper.find(".page-header button").trigger("click");
+}
+
 function setFileInput(input, file) {
   Object.defineProperty(input.element, "files", { value: [file], configurable: true });
   return input.trigger("change");
@@ -155,7 +161,8 @@ describe("AssetsPage", () => {
   });
 
   it("creates an asset with null for empty optional fields", async () => {
-    const wrapper = await mountWithAssets([]);
+    const wrapper = await mountWithAssets([]);    await openNewAssetForm(wrapper);
+
     api.post.mockResolvedValue({ id: 9 });
 
     const inputs = formInputs(wrapper);
@@ -170,7 +177,8 @@ describe("AssetsPage", () => {
 
   it("creates an asset with a chosen category, status, location and parent", async () => {
     const existingAsset = sampleAsset({ id: 7, name: "Car" });
-    const wrapper = await mountWithAssets([existingAsset], [{ id: 5, name: "Garage" }]);
+    const wrapper = await mountWithAssets([existingAsset], [{ id: 5, name: "Garage" }]);    await openNewAssetForm(wrapper);
+
     api.post.mockResolvedValue({ id: 9 });
 
     const inputs = formInputs(wrapper);
@@ -208,7 +216,8 @@ describe("AssetsPage", () => {
   });
 
   it("uploads the selected manual after creating the asset", async () => {
-    const wrapper = await mountWithAssets([]);
+    const wrapper = await mountWithAssets([]);    await openNewAssetForm(wrapper);
+
     api.post.mockResolvedValue({ id: 9 });
     api.upload.mockResolvedValue({});
 
@@ -222,7 +231,8 @@ describe("AssetsPage", () => {
   });
 
   it("creates an asset with purchase value/date/useful life", async () => {
-    const wrapper = await mountWithAssets([]);
+    const wrapper = await mountWithAssets([]);    await openNewAssetForm(wrapper);
+
     api.post.mockResolvedValue({ id: 9 });
 
     const inputs = formInputs(wrapper);
@@ -243,7 +253,8 @@ describe("AssetsPage", () => {
   });
 
   it("creates an asset with a current meter reading and unit", async () => {
-    const wrapper = await mountWithAssets([]);
+    const wrapper = await mountWithAssets([]);    await openNewAssetForm(wrapper);
+
     api.post.mockResolvedValue({ id: 9 });
 
     await formInputs(wrapper)[0].setValue("Car");
@@ -264,7 +275,8 @@ describe("AssetsPage", () => {
   });
 
   it("hides the meter/odometer fields by default outside the vehicle category", async () => {
-    const wrapper = await mountWithAssets([]);
+    const wrapper = await mountWithAssets([]);    await openNewAssetForm(wrapper);
+
 
     expect(wrapper.text()).not.toContain("Current meter reading");
     expect(wrapper.text()).toContain("Track a meter reading");
@@ -276,7 +288,8 @@ describe("AssetsPage", () => {
   });
 
   it("reveals the meter fields on demand via the toggle button, for a non-vehicle category", async () => {
-    const wrapper = await mountWithAssets([]);
+    const wrapper = await mountWithAssets([]);    await openNewAssetForm(wrapper);
+
 
     await wrapper
       .findAll("form button[type='button']")
@@ -300,7 +313,8 @@ describe("AssetsPage", () => {
   });
 
   it("creates an asset with warranty/replacement/residual values", async () => {
-    const wrapper = await mountWithAssets([]);
+    const wrapper = await mountWithAssets([]);    await openNewAssetForm(wrapper);
+
     api.post.mockResolvedValue({ id: 9 });
 
     const inputs = formInputs(wrapper);
@@ -466,7 +480,7 @@ describe("AssetsPage", () => {
     api.del.mockResolvedValue({});
 
     await editButton(cardByName(wrapper, "Washing Machine")).trigger("click");
-    await wrapper.find("button.danger").trigger("click"); // Remove (instruction manual)
+    await wrapper.find(".form-drawer button.danger").trigger("click"); // Remove (instruction manual)
     await flushPromises();
 
     expect(api.del).toHaveBeenCalledWith("/assets/1/manuals/instruction");
@@ -543,8 +557,62 @@ describe("AssetsPage", () => {
     expect(wrapper.findAll(".asset-card h3").map((h) => h.text())).toEqual(["Rug", "Washing Machine"]);
   });
 
-  it("shows an error banner when creating fails", async () => {
+  it("the form is hidden until opened, and closes via the close button, Cancel, or the backdrop", async () => {
     const wrapper = await mountWithAssets([]);
+
+    expect(wrapper.find("form").exists()).toBe(false);
+
+    await openNewAssetForm(wrapper);
+    expect(wrapper.find("form").exists()).toBe(true);
+
+    await wrapper.find(".form-drawer-close").trigger("click");
+    expect(wrapper.find("form").exists()).toBe(false);
+
+    await openNewAssetForm(wrapper);
+    await wrapper.find(".form-drawer-overlay").trigger("click");
+    expect(wrapper.find("form").exists()).toBe(false);
+
+    await openNewAssetForm(wrapper);
+    await wrapper
+      .findAll("form button")
+      .find((b) => b.text() === "Cancel")
+      .trigger("click");
+    expect(wrapper.find("form").exists()).toBe(false);
+  });
+
+  it("clicking inside the drawer does not close it", async () => {
+    const wrapper = await mountWithAssets([]);
+    await openNewAssetForm(wrapper);
+
+    await wrapper.find(".form-drawer").trigger("click");
+
+    expect(wrapper.find("form").exists()).toBe(true);
+  });
+
+  it("shows the stat strip: active assets across rooms, warranties expiring soon, tracked home value", async () => {
+    const isoInDays = (days) => {
+      const d = new Date();
+      d.setDate(d.getDate() + days);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+    const wrapper = await mountWithAssets([
+      sampleAsset({ id: 1, location_id: 5, warranty_expiry_date: isoInDays(30), replacement_value: "1000.00" }),
+      sampleAsset({ id: 2, name: "Rug", location_id: 5, warranty_expiry_date: isoInDays(200), replacement_value: "250.50" }),
+      sampleAsset({ id: 3, name: "Lamp", location_id: 6, warranty_expiry_date: isoInDays(-10) }),
+      sampleAsset({ id: 4, name: "Old TV", status: "retired", location_id: 7, warranty_expiry_date: isoInDays(5), replacement_value: "999.00" }),
+    ]);
+
+    const stat = (label) => wrapper.findAll(".stat-card").find((c) => c.text().includes(label));
+
+    expect(stat("Active assets").find(".stat-value").text()).toBe("3");
+    expect(stat("Active assets").text()).toContain("across 2 room(s)");
+    expect(stat("Warranties expiring soon").find(".stat-value").text()).toBe("1");
+    expect(stat("Tracked home value").find(".stat-value").text()).toBe("1250.50");
+  });
+
+  it("shows an error banner when creating fails", async () => {
+    const wrapper = await mountWithAssets([]);    await openNewAssetForm(wrapper);
+
     api.post.mockRejectedValue(new Error("Name already exists"));
 
     await formInputs(wrapper)[0].setValue("Rug");
