@@ -24,8 +24,20 @@ const emptyForm = {
 const CATEGORIES = ["appliance", "building", "vehicle", "it_equipment", "other"];
 const STATUSES = ["active", "in_maintenance", "retired"];
 
+const SORT_OPTIONS = [
+  { key: "name", label: "Name" },
+  { key: "category", label: "Category" },
+  { key: "replacement_value", label: "Replacement value" },
+  { key: "warranty_expiry_date", label: "Warranty expiry" },
+  { key: "pct_life_used", label: "% life used" },
+];
+
 const assets = ref([]);
 const locations = ref([]);
+const categoryFilter = ref("all");
+const searchQuery = ref("");
+const sortKey = ref("name");
+const sortDirection = ref("asc");
 const form = reactive({ ...emptyForm });
 const editingId = ref(null);
 const error = ref(null);
@@ -223,6 +235,44 @@ function locationName(a) {
   return locations.value.find((l) => l.id === a.location_id)?.name || "—";
 }
 
+function matchesSearch(a, query) {
+  if (!query) return true;
+  const haystack = [a.name, a.brand, a.model, locationName(a)]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  return haystack.includes(query);
+}
+
+function compareAssets(a, b, key, direction) {
+  const av = a[key];
+  const bv = b[key];
+  if (av == null && bv == null) return 0;
+  if (av == null) return 1; // assets missing the sorted field always sort last
+  if (bv == null) return -1;
+
+  const cmp = typeof av === "string" ? av.localeCompare(bv) : av < bv ? -1 : av > bv ? 1 : 0;
+  return direction === "asc" ? cmp : -cmp;
+}
+
+function toggleSortDirection() {
+  sortDirection.value = sortDirection.value === "asc" ? "desc" : "asc";
+}
+
+const visibleAssets = computed(() => {
+  const query = searchQuery.value.trim().toLowerCase();
+  const filtered = assets.value.filter(
+    (a) => (categoryFilter.value === "all" || a.category === categoryFilter.value) && matchesSearch(a, query)
+  );
+  return [...filtered].sort((a, b) => compareAssets(a, b, sortKey.value, sortDirection.value));
+});
+
+function categoryCount(category) {
+  return category === "all"
+    ? assets.value.length
+    : assets.value.filter((a) => a.category === category).length;
+}
+
 // disposition "inline" opens the PDF in the browser's own viewer (new tab);
 // "attachment" forces a save-as download instead.
 function manualUrl(assetId, manualType, disposition = "inline") {
@@ -237,6 +287,28 @@ function alertLabel(alert) {
 
 function alertBadgeClass(alert) {
   return alert === "critical" ? "status-overdue" : "status-due_soon";
+}
+
+const STATUS_BADGE_CLASSES = {
+  active: "status-ok",
+  in_maintenance: "status-due_soon",
+  retired: "status-unscheduled",
+};
+
+function statusBadgeClass(status) {
+  return STATUS_BADGE_CLASSES[status] || "status-unscheduled";
+}
+
+function statusLabel(status) {
+  return status === "in_maintenance" ? "In maintenance" : status === "retired" ? "Retired" : "Active";
+}
+
+function categoryLabel(category) {
+  return (category || "").replace("_", " ");
+}
+
+function lifeUsedInfo(a) {
+  return a.pct_life_used != null ? `${Number(a.pct_life_used).toFixed(0)}% life used` : null;
 }
 </script>
 
@@ -396,67 +468,105 @@ function alertBadgeClass(alert) {
     <div class="card">
       <h2>Assets</h2>
       <p v-if="assets.length === 0" class="muted">No assets yet.</p>
-      <div v-else class="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Brand / Model</th>
-              <th>Category / Status</th>
-              <th>Location</th>
-              <th>Purchase</th>
-              <th>Meter</th>
-              <th>Warranty / Replacement</th>
-              <th>Alert</th>
-              <th>Manuals</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="a in assets" :key="a.id">
-              <td>{{ a.name }}</td>
-              <td class="muted">{{ brandModel(a) }}</td>
-              <td class="muted">{{ a.category }} • {{ a.status }}</td>
-              <td class="muted">{{ locationName(a) }}</td>
-              <td class="muted">{{ purchaseInfo(a) }}</td>
-              <td class="muted">{{ meterInfo(a) }}</td>
-              <td class="muted">{{ capexInfo(a) }}</td>
-              <td>
+      <template v-else>
+        <div class="asset-toolbar">
+          <div class="chip-group" role="group" aria-label="Category filters">
+            <button
+              type="button"
+              class="filter-chip"
+              :class="{ active: categoryFilter === 'all' }"
+              :aria-pressed="categoryFilter === 'all'"
+              @click="categoryFilter = 'all'"
+            >
+              All ({{ categoryCount("all") }})
+            </button>
+            <button
+              v-for="c in CATEGORIES"
+              :key="c"
+              type="button"
+              class="filter-chip"
+              :class="{ active: categoryFilter === c }"
+              :aria-pressed="categoryFilter === c"
+              @click="categoryFilter = c"
+            >
+              {{ categoryLabel(c) }} ({{ categoryCount(c) }})
+            </button>
+          </div>
+
+          <div class="asset-toolbar-controls">
+            <label class="search-field">
+              <span class="sr-only">Search assets</span>
+              <span class="material-symbols-outlined" aria-hidden="true">search</span>
+              <input v-model="searchQuery" type="search" placeholder="Search by name, brand, or location..." />
+            </label>
+            <div class="sort-control">
+              <label class="sr-only" for="asset-sort">Sort by</label>
+              <select id="asset-sort" v-model="sortKey">
+                <option v-for="opt in SORT_OPTIONS" :key="opt.key" :value="opt.key">{{ opt.label }}</option>
+              </select>
+              <button
+                type="button"
+                class="sort-direction-toggle"
+                :aria-label="sortDirection === 'asc' ? 'Sort ascending' : 'Sort descending'"
+                @click="toggleSortDirection"
+              >
+                {{ sortDirection === "asc" ? "▲" : "▼" }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <p v-if="visibleAssets.length === 0" class="muted">No assets match your filters.</p>
+        <div v-else class="asset-grid">
+          <article v-for="a in visibleAssets" :key="a.id" class="asset-card">
+            <header class="asset-card-header">
+              <div>
+                <h3>{{ a.name }}</h3>
+                <p class="muted">{{ locationName(a) }} · {{ categoryLabel(a.category) }}</p>
+              </div>
+              <span class="status-badge" :class="statusBadgeClass(a.status)">{{ statusLabel(a.status) }}</span>
+            </header>
+
+            <div class="asset-card-body">
+              <p class="muted">{{ brandModel(a) }}</p>
+              <p class="muted">{{ purchaseInfo(a) }}</p>
+              <p class="muted">{{ capexInfo(a) }}</p>
+              <p v-if="meterInfo(a) !== '—'" class="muted">{{ meterInfo(a) }}</p>
+              <p v-if="lifeUsedInfo(a)" class="muted">{{ lifeUsedInfo(a) }}</p>
+              <span
+                v-if="a.replacement_alert"
+                class="status-badge alert-badge"
+                :class="alertBadgeClass(a.replacement_alert)"
+              >
+                {{ alertLabel(a.replacement_alert) }}
+              </span>
+            </div>
+
+            <footer class="asset-card-footer">
+              <div class="row-actions">
+                <template v-if="a.instruction_manual_original_name">
+                  <a :href="manualUrl(a.id, 'instruction')" target="_blank">Instructions</a>
+                  <a :href="manualUrl(a.id, 'instruction', 'attachment')" title="Download instruction manual">⬇</a>
+                </template>
+                <template v-if="a.service_manual_original_name">
+                  <a :href="manualUrl(a.id, 'service')" target="_blank">Service</a>
+                  <a :href="manualUrl(a.id, 'service', 'attachment')" title="Download service manual">⬇</a>
+                </template>
                 <span
-                  v-if="a.replacement_alert"
-                  class="status-badge"
-                  :class="alertBadgeClass(a.replacement_alert)"
+                  v-if="!a.instruction_manual_original_name && !a.service_manual_original_name"
+                  class="muted"
+                  >No manuals</span
                 >
-                  {{ alertLabel(a.replacement_alert) }}
-                </span>
-                <span v-else class="muted">—</span>
-              </td>
-              <td>
-                <div class="row-actions">
-                  <template v-if="a.instruction_manual_original_name">
-                    <a :href="manualUrl(a.id, 'instruction')" target="_blank">Instructions</a>
-                    <a :href="manualUrl(a.id, 'instruction', 'attachment')" title="Download instruction manual">⬇</a>
-                  </template>
-                  <template v-if="a.service_manual_original_name">
-                    <a :href="manualUrl(a.id, 'service')" target="_blank">Service</a>
-                    <a :href="manualUrl(a.id, 'service', 'attachment')" title="Download service manual">⬇</a>
-                  </template>
-                  <span
-                    v-if="!a.instruction_manual_original_name && !a.service_manual_original_name"
-                    class="muted"
-                    >—</span
-                  >
-                </div>
-              </td>
-              <td class="row-actions">
+              </div>
+              <div class="row-actions">
                 <router-link :to="`/assets/${a.id}/almanac`">Almanac</router-link>
                 <button @click="handleEdit(a)">Edit</button>
                 <button class="danger" @click="handleDelete(a.id)">Delete</button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+              </div>
+            </footer>
+          </article>
+        </div>
+      </template>
     </div>
   </div>
 </template>
