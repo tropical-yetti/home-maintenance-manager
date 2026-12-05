@@ -94,8 +94,13 @@ card grid (replacing the previous plain table), with category filter
 chips, a free-text search (name/brand/model/location), and a sort control
 (name / category / replacement value / warranty expiry / % life used)
 with its own ascending/descending toggle — all client-side over the same
-`GET /api/assets` response, no new endpoint. The create/edit form is
-unchanged.
+`GET /api/assets` response, no new endpoint. A follow-up pass brought it to
+the same full-mockup parity as the other redesigned pages: a page header
+with a "+ Add asset" button, a 3-stat strip (active assets across N rooms /
+warranties expiring within the next 90 days / tracked home value, the sum
+of active assets' replacement values), and the create/edit form moved into
+the same right-side slide-over drawer — the form's fields and behavior
+(dynamic meter fields, manual uploads) are unchanged.
 
 The **Forecast** page (`/`, `PLAN.md` §6, Fase 5) replaces its previous
 table + inline notification banner with a 3-stat strip (overdue/due-soon/

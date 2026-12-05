@@ -1946,6 +1946,52 @@ pages redesigned, each its own PR against `dev`). Tarefa 5 (dark mode),
 6 (i18n), 7 (data export), and 8 (accessibility review) remain, in that
 order, per the roadmap decision above.
 
+## 2026-12-05 — Fase 5: retrofit Assets to full DS mockup parity
+
+Resolves the gap left open by the "Tarefa 4 scope" entry above, which
+deliberately did *not* retrofit Assets when the "full DS parity" scope
+was chosen. Raised by the user after Tarefa 4 closed: Assets was the one
+page still visibly behind the rest. Assets' Tarefa 3 pass (done under the
+earlier, lighter scope) had only added the card grid, category chips,
+search, and sort — it never got the mockup's page header or 3-stat strip,
+and its create/edit form stayed always-visible because `.form-drawer`
+didn't exist yet. Done as one PR (drawer + page header + stat strip),
+per the user's explicit choice, rather than three separate slices for
+the same underlying gap.
+
+- **Drawer**: same `showForm`/`openNewForm()`/`closeForm()` convention
+  and `.form-drawer` markup as every other page; form fields, the
+  dynamic meter-field logic, and manual upload/removal are unchanged.
+  The Cancel button is now always shown (it closes the drawer), not only
+  while editing.
+- **Stat strip, all real and computed client-side from the existing
+  `GET /api/assets`**, no new endpoint:
+  - "Active assets … across N room(s)": `status === "active"` count, and
+    the number of distinct non-null `location_id`s among them.
+  - "Warranties expiring soon … within 90 days": active assets whose
+    `warranty_expiry_date` falls between today and today + 90 days.
+    Already-expired warranties are excluded — the mockup's caption says
+    "within 90 days", and an expired warranty isn't "expiring soon".
+  - "Tracked home value … replacement est.": sum of `replacement_value`
+    over active assets, skipping (not zeroing) those without one — the
+    budget already flags those separately as excluded for lack of an
+    estimate.
+- **Category chips untouched** — the mockup's illustrative categories
+  (Appliances/HVAC/Electronics/Outdoor) don't match this app's real
+  `category` values; Tarefa 3 already chose the real values, and that
+  stays.
+- **Tests**: create-path tests now open the drawer first (same
+  `openNewAssetForm` helper as the other pages); the manual-removal test
+  scopes its `button.danger` lookup to the drawer, since the card list's
+  Delete button now precedes it in the DOM. New tests cover the drawer's
+  three close affordances, click-inside-doesn't-close, and the stat
+  strip (warranty dates generated relative to today so it stays
+  deterministic).
+- **No live-browser visual verification**, same disclosed limitation as
+  every prior frontend-only slice — verified via `npm run test`
+  (167/167) and `npm run build`.
+- **No migration** — frontend-only, no backend changes.
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the

@@ -47,6 +47,10 @@ const serviceManualFile = ref(null);
 // browsers don't let JS set a file input's displayed value, only recreating the
 // element does that.
 const fileInputResetKey = ref(0);
+// Controls the slide-over drawer (PLAN.md §6, Fase 5) — same convention as every
+// other redesigned page; Assets kept its old always-visible form through Tarefa 3
+// (done before this convention existed) and is retrofitted to it here.
+const showForm = ref(false);
 
 function load() {
   api
@@ -102,6 +106,16 @@ function resetForm() {
   fileInputResetKey.value++;
 }
 
+function openNewForm() {
+  resetForm();
+  showForm.value = true;
+}
+
+function closeForm() {
+  resetForm();
+  showForm.value = false;
+}
+
 async function uploadSelectedManuals(assetId) {
   if (instructionManualFile.value) {
     await api.upload(`/assets/${assetId}/manuals/instruction`, instructionManualFile.value);
@@ -140,7 +154,7 @@ async function handleSubmit() {
       assetId = created.id;
     }
     await uploadSelectedManuals(assetId);
-    resetForm();
+    closeForm();
     load();
   } catch (err) {
     error.value = err.message;
@@ -148,6 +162,7 @@ async function handleSubmit() {
 }
 
 function handleEdit(asset) {
+  showForm.value = true;
   editingId.value = asset.id;
   form.name = asset.name;
   form.brand = asset.brand || "";
@@ -310,160 +325,76 @@ function categoryLabel(category) {
 function lifeUsedInfo(a) {
   return a.pct_life_used != null ? `${Number(a.pct_life_used).toFixed(0)}% life used` : null;
 }
+
+const activeAssets = computed(() => assets.value.filter((a) => a.status === "active"));
+
+const activeRoomCount = computed(
+  () => new Set(activeAssets.value.map((a) => a.location_id).filter((id) => id != null)).size
+);
+
+// Upcoming only (today through +90 days) — the mockup's caption is "within 90 days",
+// and an already-expired warranty isn't "expiring soon".
+const warrantiesExpiringSoonCount = computed(() => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const cutoff = new Date(today);
+  cutoff.setDate(cutoff.getDate() + 90);
+  return activeAssets.value.filter((a) => {
+    if (!a.warranty_expiry_date) return false;
+    const expiry = new Date(`${a.warranty_expiry_date}T00:00:00`);
+    return expiry >= today && expiry <= cutoff;
+  }).length;
+});
+
+// Assets with no replacement_value are left out rather than counted as zero — the
+// budget already flags those separately as "excluded for lack of an estimate".
+const trackedHomeValue = computed(() =>
+  activeAssets.value
+    .filter((a) => a.replacement_value != null)
+    .reduce((sum, a) => sum + Number(a.replacement_value), 0)
+);
 </script>
 
 <template>
   <div>
     <div v-if="error" class="error-banner">{{ error }}</div>
 
-    <div class="card">
-      <h2>{{ editingId ? "Edit asset" : "New asset" }}</h2>
-      <form @submit.prevent="handleSubmit">
-        <div class="form-grid">
-          <div class="field">
-            <label>Name *</label>
-            <input v-model="form.name" required />
-          </div>
-          <div class="field">
-            <label>Brand (optional)</label>
-            <input v-model="form.brand" />
-          </div>
-          <div class="field">
-            <label>Model (optional)</label>
-            <input v-model="form.model" />
-          </div>
-        </div>
-        <div class="form-grid" style="margin-bottom: 0.75rem">
-          <div class="field">
-            <label>Category</label>
-            <select v-model="form.category">
-              <option v-for="c in CATEGORIES" :key="c" :value="c">{{ c }}</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Status</label>
-            <select v-model="form.status">
-              <option v-for="s in STATUSES" :key="s" :value="s">{{ s }}</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Location (optional)</label>
-            <select v-model="form.location_id">
-              <option value="">No location</option>
-              <option v-for="l in locations" :key="l.id" :value="String(l.id)">{{ l.name }}</option>
-            </select>
-          </div>
-        </div>
-        <div class="field" style="margin-bottom: 0.75rem">
-          <label>Parent asset (optional)</label>
-          <select v-model="form.parent_id">
-            <option value="">No parent (top-level asset)</option>
-            <option v-for="a in parentCandidates" :key="a.id" :value="String(a.id)">{{ a.name }}</option>
-          </select>
-        </div>
-        <div class="field" style="margin-bottom: 0.75rem">
-          <label>Description (optional)</label>
-          <textarea
-            v-model="form.description"
-            placeholder="e.g. dimensions, compatible models, location"
-          />
-        </div>
-        <div class="form-grid" style="margin-bottom: 0.75rem">
-          <div class="field">
-            <label>Purchase value (optional)</label>
-            <input v-model="form.purchase_value" type="number" step="0.01" min="0" />
-          </div>
-          <div class="field">
-            <label>Purchase date (optional)</label>
-            <input v-model="form.purchase_date" type="date" />
-          </div>
-          <div class="field">
-            <label>Useful life, in months (optional)</label>
-            <input v-model="form.useful_life_months" type="number" step="1" min="0" />
-          </div>
-        </div>
-        <div class="form-grid" style="margin-bottom: 0.75rem">
-          <div class="field">
-            <label>Warranty expiry (optional)</label>
-            <input v-model="form.warranty_expiry_date" type="date" />
-          </div>
-          <div class="field">
-            <label>Replacement value (optional)</label>
-            <input v-model="form.replacement_value" type="number" step="0.01" min="0" />
-          </div>
-          <div class="field">
-            <label>Residual value</label>
-            <input v-model="form.residual_value" type="number" step="0.01" min="0" />
-          </div>
-        </div>
-        <div v-if="showMeterFields" class="form-grid" style="margin-bottom: 0.75rem">
-          <div class="field">
-            <label>{{
-              form.category === "vehicle" ? "Odometer reading (optional)" : "Current meter reading (optional)"
-            }}</label>
-            <input v-model="form.current_meter" type="number" step="1" min="0" />
-          </div>
-          <div class="field">
-            <label>{{
-              form.category === "vehicle" ? "Odometer unit (optional, e.g. km, mi)" : "Meter unit (optional)"
-            }}</label>
-            <input v-model="form.meter_unit" placeholder="e.g. km, hours" />
-          </div>
-        </div>
-        <button
-          v-else
-          type="button"
-          style="margin-bottom: 0.75rem"
-          @click="meterFieldsManuallyShown = true"
-        >
-          + Track a meter reading
-        </button>
-        <div class="form-grid" style="margin-bottom: 0.75rem">
-          <div class="field">
-            <label>Instruction manual (optional, PDF)</label>
-            <div v-if="editingAsset?.instruction_manual_original_name" class="row-actions">
-              <a :href="manualUrl(editingId, 'instruction')" target="_blank">
-                {{ editingAsset.instruction_manual_original_name }}
-              </a>
-              <a :href="manualUrl(editingId, 'instruction', 'attachment')">Download</a>
-              <button type="button" class="danger" @click="handleRemoveManual('instruction')">
-                Remove
-              </button>
-            </div>
-            <input
-              :key="`instruction-${fileInputResetKey}`"
-              type="file"
-              accept="application/pdf"
-              @change="onInstructionFileChange"
-            />
-          </div>
-          <div class="field">
-            <label>Service manual (optional, PDF)</label>
-            <div v-if="editingAsset?.service_manual_original_name" class="row-actions">
-              <a :href="manualUrl(editingId, 'service')" target="_blank">
-                {{ editingAsset.service_manual_original_name }}
-              </a>
-              <a :href="manualUrl(editingId, 'service', 'attachment')">Download</a>
-              <button type="button" class="danger" @click="handleRemoveManual('service')">
-                Remove
-              </button>
-            </div>
-            <input
-              :key="`service-${fileInputResetKey}`"
-              type="file"
-              accept="application/pdf"
-              @change="onServiceFileChange"
-            />
-          </div>
-        </div>
-        <div class="form-actions">
-          <button type="submit" class="primary">
-            {{ editingId ? "Save changes" : "Add asset" }}
-          </button>
-          <button v-if="editingId" type="button" @click="resetForm">Cancel</button>
-        </div>
-      </form>
-    </div>
+    <section class="page-header">
+      <div>
+        <h1>Home Assets</h1>
+        <p class="muted">
+          Everything keeping your home running, with warranties and manuals ready when you need them.
+        </p>
+      </div>
+      <button type="button" class="primary" @click="openNewForm">+ Add asset</button>
+    </section>
+
+    <section class="stat-strip" aria-label="Asset summary">
+      <article class="stat-card">
+        <header>
+          <span>Active assets</span>
+          <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>
+        </header>
+        <div class="stat-value">{{ activeAssets.length }}</div>
+        <p class="muted">across {{ activeRoomCount }} room(s)</p>
+      </article>
+      <article class="stat-card">
+        <header>
+          <span>Warranties expiring soon</span>
+          <span class="material-symbols-outlined" aria-hidden="true">verified_user</span>
+        </header>
+        <div class="stat-value">{{ warrantiesExpiringSoonCount }}</div>
+        <p class="muted">within 90 days</p>
+      </article>
+      <article class="stat-card">
+        <header>
+          <span>Tracked home value</span>
+          <span class="material-symbols-outlined" aria-hidden="true">savings</span>
+        </header>
+        <div class="stat-value">{{ trackedHomeValue.toFixed(2) }}</div>
+        <p class="muted">replacement est.</p>
+      </article>
+    </section>
 
     <div class="card">
       <h2>Assets</h2>
@@ -567,6 +498,164 @@ function lifeUsedInfo(a) {
           </article>
         </div>
       </template>
+    </div>
+
+    <div v-if="showForm" class="form-drawer-overlay" @click="closeForm">
+      <div class="form-drawer open" @click.stop>
+        <div class="form-drawer-header">
+          <h2>{{ editingId ? "Edit asset" : "New asset" }}</h2>
+          <button type="button" class="form-drawer-close" aria-label="Close" @click="closeForm">
+            ✕
+          </button>
+        </div>
+        <div class="form-drawer-body">
+          <form @submit.prevent="handleSubmit">
+            <div class="form-grid">
+              <div class="field">
+                <label>Name *</label>
+                <input v-model="form.name" required />
+              </div>
+              <div class="field">
+                <label>Brand (optional)</label>
+                <input v-model="form.brand" />
+              </div>
+              <div class="field">
+                <label>Model (optional)</label>
+                <input v-model="form.model" />
+              </div>
+            </div>
+            <div class="form-grid" style="margin-bottom: 0.75rem">
+              <div class="field">
+                <label>Category</label>
+                <select v-model="form.category">
+                  <option v-for="c in CATEGORIES" :key="c" :value="c">{{ c }}</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Status</label>
+                <select v-model="form.status">
+                  <option v-for="s in STATUSES" :key="s" :value="s">{{ s }}</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Location (optional)</label>
+                <select v-model="form.location_id">
+                  <option value="">No location</option>
+                  <option v-for="l in locations" :key="l.id" :value="String(l.id)">{{ l.name }}</option>
+                </select>
+              </div>
+            </div>
+            <div class="field" style="margin-bottom: 0.75rem">
+              <label>Parent asset (optional)</label>
+              <select v-model="form.parent_id">
+                <option value="">No parent (top-level asset)</option>
+                <option v-for="a in parentCandidates" :key="a.id" :value="String(a.id)">{{ a.name }}</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom: 0.75rem">
+              <label>Description (optional)</label>
+              <textarea
+                v-model="form.description"
+                placeholder="e.g. dimensions, compatible models, location"
+              />
+            </div>
+            <div class="form-grid" style="margin-bottom: 0.75rem">
+              <div class="field">
+                <label>Purchase value (optional)</label>
+                <input v-model="form.purchase_value" type="number" step="0.01" min="0" />
+              </div>
+              <div class="field">
+                <label>Purchase date (optional)</label>
+                <input v-model="form.purchase_date" type="date" />
+              </div>
+              <div class="field">
+                <label>Useful life, in months (optional)</label>
+                <input v-model="form.useful_life_months" type="number" step="1" min="0" />
+              </div>
+            </div>
+            <div class="form-grid" style="margin-bottom: 0.75rem">
+              <div class="field">
+                <label>Warranty expiry (optional)</label>
+                <input v-model="form.warranty_expiry_date" type="date" />
+              </div>
+              <div class="field">
+                <label>Replacement value (optional)</label>
+                <input v-model="form.replacement_value" type="number" step="0.01" min="0" />
+              </div>
+              <div class="field">
+                <label>Residual value</label>
+                <input v-model="form.residual_value" type="number" step="0.01" min="0" />
+              </div>
+            </div>
+            <div v-if="showMeterFields" class="form-grid" style="margin-bottom: 0.75rem">
+              <div class="field">
+                <label>{{
+                  form.category === "vehicle" ? "Odometer reading (optional)" : "Current meter reading (optional)"
+                }}</label>
+                <input v-model="form.current_meter" type="number" step="1" min="0" />
+              </div>
+              <div class="field">
+                <label>{{
+                  form.category === "vehicle" ? "Odometer unit (optional, e.g. km, mi)" : "Meter unit (optional)"
+                }}</label>
+                <input v-model="form.meter_unit" placeholder="e.g. km, hours" />
+              </div>
+            </div>
+            <button
+              v-else
+              type="button"
+              style="margin-bottom: 0.75rem"
+              @click="meterFieldsManuallyShown = true"
+            >
+              + Track a meter reading
+            </button>
+            <div class="form-grid" style="margin-bottom: 0.75rem">
+              <div class="field">
+                <label>Instruction manual (optional, PDF)</label>
+                <div v-if="editingAsset?.instruction_manual_original_name" class="row-actions">
+                  <a :href="manualUrl(editingId, 'instruction')" target="_blank">
+                    {{ editingAsset.instruction_manual_original_name }}
+                  </a>
+                  <a :href="manualUrl(editingId, 'instruction', 'attachment')">Download</a>
+                  <button type="button" class="danger" @click="handleRemoveManual('instruction')">
+                    Remove
+                  </button>
+                </div>
+                <input
+                  :key="`instruction-${fileInputResetKey}`"
+                  type="file"
+                  accept="application/pdf"
+                  @change="onInstructionFileChange"
+                />
+              </div>
+              <div class="field">
+                <label>Service manual (optional, PDF)</label>
+                <div v-if="editingAsset?.service_manual_original_name" class="row-actions">
+                  <a :href="manualUrl(editingId, 'service')" target="_blank">
+                    {{ editingAsset.service_manual_original_name }}
+                  </a>
+                  <a :href="manualUrl(editingId, 'service', 'attachment')">Download</a>
+                  <button type="button" class="danger" @click="handleRemoveManual('service')">
+                    Remove
+                  </button>
+                </div>
+                <input
+                  :key="`service-${fileInputResetKey}`"
+                  type="file"
+                  accept="application/pdf"
+                  @change="onServiceFileChange"
+                />
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="primary">
+                {{ editingId ? "Save changes" : "Add asset" }}
+              </button>
+              <button type="button" @click="closeForm">Cancel</button>
+            </div>
+          </form>
+        </div>
+      </div>
     </div>
   </div>
 </template>
