@@ -86,7 +86,7 @@ function editButton(card) {
 }
 
 function deleteButton(card) {
-  return card.findAll("button").find((b) => b.text() === "Delete");
+  return card.findAll("button").find((b) => b.attributes("aria-label")?.startsWith("Delete "));
 }
 
 // The form only renders once the drawer is open — either via the "+ New work
@@ -249,6 +249,18 @@ describe("WorkOrdersPage", () => {
     const wrapper = await mountWithData([]);
 
     expect(wrapper.find(".form-drawer.open").exists()).toBe(false);
+  });
+
+  it("calls out corrective work in the warning color and keeps preventive neutral", async () => {
+    const wrapper = await mountWithData([
+      sampleWorkOrder({ id: 1, description: "Belt snapped", work_type: "corrective" }),
+      sampleWorkOrder({ id: 2, description: "Filter swap", work_type: "preventive" }),
+    ]);
+
+    const corrective = cardByName(wrapper, "Belt snapped").find(".status-due_soon");
+    expect(corrective.text()).toBe("Corrective");
+    const preventive = cardByName(wrapper, "Filter swap").find(".badge-neutral");
+    expect(preventive.text()).toBe("Preventive");
   });
 
   it("resets the plan when the asset changes", async () => {

@@ -191,7 +191,7 @@ describe("LocationsPage", () => {
 
     const deleteButton = zoneCard(wrapper, "Backyard")
       .findAll("button")
-      .find((b) => b.text() === "Delete");
+      .find((b) => b.attributes("aria-label")?.startsWith("Delete "));
     await deleteButton.trigger("click");
     await flushPromises();
 

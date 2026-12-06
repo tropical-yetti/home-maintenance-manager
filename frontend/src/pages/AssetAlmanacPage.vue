@@ -8,6 +8,7 @@ import {
   statusBadgeClass,
   statusLabel,
 } from "../utils/assetDisplay.js";
+import { workTypeBadgeClass, workTypeLabel } from "../utils/workOrderDisplay.js";
 
 const TYPE_FILTER_OPTIONS = [
   { key: "preventive", label: "Preventive" },
@@ -151,7 +152,7 @@ function alertBadgeClass(alert) {
     <div v-if="error" class="error-banner">{{ error }}</div>
 
     <p>
-      <router-link to="/assets" class="back-link">
+      <router-link to="/assets" class="pill-link">
         <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
         Back to assets
       </router-link>
@@ -245,8 +246,18 @@ function alertBadgeClass(alert) {
                 </span>
               </span>
               <span class="row-actions">
-                <a :href="manualUrl(asset.id, m.type)" target="_blank">View</a>
-                <a :href="manualUrl(asset.id, m.type, 'attachment')">Download</a>
+                <a :href="manualUrl(asset.id, m.type)" target="_blank" class="pill-link">
+                  <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+                  View
+                </a>
+                <a
+                  :href="manualUrl(asset.id, m.type, 'attachment')"
+                  class="pill-link"
+                  :aria-label="`Download ${m.name}`"
+                  :title="`Download ${m.name}`"
+                >
+                  <span class="material-symbols-outlined" aria-hidden="true">download</span>
+                </a>
               </span>
             </li>
           </ul>
@@ -313,7 +324,7 @@ function alertBadgeClass(alert) {
             <article v-for="wo in visibleTimeline" :key="wo.id" class="timeline-entry">
               <div class="timeline-entry-header">
                 <span class="muted">{{ wo.performed_at }}</span>
-                <span class="badge-neutral">{{ wo.work_type }}</span>
+                <span :class="workTypeBadgeClass(wo.work_type)">{{ workTypeLabel(wo.work_type) }}</span>
               </div>
               <p>{{ wo.description }}</p>
               <p v-if="whoAndWhy(wo)" class="muted">{{ whoAndWhy(wo) }}</p>
@@ -344,7 +355,7 @@ function alertBadgeClass(alert) {
               <tbody>
                 <tr v-for="wo in visibleTimeline" :key="wo.id">
                   <td>{{ wo.performed_at }}</td>
-                  <td><span class="badge-neutral">{{ wo.work_type }}</span></td>
+                  <td><span :class="workTypeBadgeClass(wo.work_type)">{{ workTypeLabel(wo.work_type) }}</span></td>
                   <td>{{ wo.description }}</td>
                   <td class="muted">{{ planName(wo.maintenance_plan_id) || "—" }}</td>
                   <td class="muted">{{ providerName(wo.provider_id) || "—" }}</td>
@@ -357,9 +368,10 @@ function alertBadgeClass(alert) {
                       target="_blank"
                       class="wo-receipt-flag"
                       :title="wo.receipt_original_name"
+                      :aria-label="`Receipt: ${wo.receipt_original_name}`"
                     >
                       <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
-                      {{ wo.receipt_original_name }}
+                      PDF
                     </a>
                     <span v-else class="muted">—</span>
                   </td>

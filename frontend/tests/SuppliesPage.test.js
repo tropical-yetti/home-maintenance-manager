@@ -36,7 +36,7 @@ function editButton(card) {
 }
 
 function deleteButton(card) {
-  return card.findAll("button").find((b) => b.text() === "Delete");
+  return card.findAll("button").find((b) => b.attributes("aria-label")?.startsWith("Delete "));
 }
 
 // The form only renders once the drawer is open — either via the "+ Add supply"

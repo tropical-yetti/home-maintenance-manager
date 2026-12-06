@@ -241,29 +241,23 @@ function brandModel(a) {
   return [a.brand, a.model].filter(Boolean).join(" / ") || "—";
 }
 
-function purchaseInfo(a) {
-  const parts = [];
-  if (a.purchase_value != null) parts.push(Number(a.purchase_value).toFixed(2));
-  if (a.purchase_date) parts.push(a.purchase_date);
-  if (a.useful_life_months != null) parts.push(`${a.useful_life_months}mo`);
-  return parts.join(" • ") || "—";
+// Card summary per the DS card: the detailed numbers (purchase, meter, life used,
+// CAPEX) live on the Almanac; the card keeps model, warranty, replacement value and
+// a manuals count.
+function warrantySoon(a) {
+  return a.status === "active" && isWarrantyExpiringSoon(a.warranty_expiry_date);
 }
 
-function meterInfo(a) {
-  if (a.current_meter == null) return "—";
-  return `${a.current_meter}${a.meter_unit ? " " + a.meter_unit : ""}`;
+function warrantyText(a) {
+  if (!a.warranty_expiry_date) return "—";
+  const expiry = new Date(`${a.warranty_expiry_date}T00:00:00`);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return expiry < today ? "Expired" : `until ${a.warranty_expiry_date}`;
 }
 
-// Residual value is omitted when it's the common default (0) to avoid cluttering every
-// row with "Residual 0.00" — it only shows up once someone actually sets it.
-function capexInfo(a) {
-  const parts = [];
-  if (a.warranty_expiry_date) parts.push(`Warranty until ${a.warranty_expiry_date}`);
-  if (a.replacement_value != null) parts.push(`Replacement ${Number(a.replacement_value).toFixed(2)}`);
-  if (a.residual_value != null && Number(a.residual_value) !== 0) {
-    parts.push(`Residual ${Number(a.residual_value).toFixed(2)}`);
-  }
-  return parts.join(" • ") || "—";
+function manualCount(a) {
+  return [a.instruction_manual_original_name, a.service_manual_original_name].filter(Boolean).length;
 }
 
 function locationName(a) {
@@ -325,10 +319,6 @@ function alertBadgeClass(alert) {
   return alert === "critical" ? "status-overdue" : "status-due_soon";
 }
 
-function lifeUsedInfo(a) {
-  return a.pct_life_used != null ? `${Number(a.pct_life_used).toFixed(0)}% life used` : null;
-}
-
 const activeAssets = computed(() => assets.value.filter((a) => a.status === "active"));
 
 const activeRoomCount = computed(
@@ -359,7 +349,10 @@ const trackedHomeValue = computed(() =>
           Everything keeping your home running, with warranties and manuals ready when you need them.
         </p>
       </div>
-      <button type="button" class="primary" @click="openNewForm">+ Add asset</button>
+      <button type="button" class="primary" @click="openNewForm">
+        <span class="material-symbols-outlined" aria-hidden="true">add</span>
+        Add asset
+      </button>
     </section>
 
     <section class="stat-strip" aria-label="Asset summary">
@@ -448,15 +441,26 @@ const trackedHomeValue = computed(() =>
                 <h3>{{ a.name }}</h3>
                 <p class="muted">{{ locationName(a) }} · {{ categoryLabel(a.category) }}</p>
               </div>
-              <span class="status-badge" :class="statusBadgeClass(a.status)">{{ statusLabel(a.status) }}</span>
+              <span v-if="warrantySoon(a)" class="status-badge status-due_soon">Expiring soon</span>
+              <span v-else class="status-badge" :class="statusBadgeClass(a.status)">{{ statusLabel(a.status) }}</span>
             </header>
 
             <div class="asset-card-body">
-              <p class="muted">{{ brandModel(a) }}</p>
-              <p class="muted">{{ purchaseInfo(a) }}</p>
-              <p class="muted">{{ capexInfo(a) }}</p>
-              <p v-if="meterInfo(a) !== '—'" class="muted">{{ meterInfo(a) }}</p>
-              <p v-if="lifeUsedInfo(a)" class="muted">{{ lifeUsedInfo(a) }}</p>
+              <p class="asset-card-line">
+                <span class="muted">Model</span> <span class="mono">{{ brandModel(a) }}</span>
+              </p>
+              <p class="asset-card-line">
+                <span class="muted">Warranty</span>
+                <span class="mono" :class="{ 'text-due-soon': warrantySoon(a) }">{{ warrantyText(a) }}</span>
+                <span v-if="a.replacement_value != null" class="mono">
+                  · {{ Number(a.replacement_value).toFixed(2) }}</span
+                >
+              </p>
+              <p class="asset-card-line asset-card-manuals">
+                <span class="material-symbols-outlined" aria-hidden="true">description</span>
+                <span class="muted">Manuals</span>
+                <span class="mono">{{ manualCount(a) }}</span>
+              </p>
               <span
                 v-if="a.replacement_alert"
                 class="status-badge alert-badge"
@@ -467,25 +471,21 @@ const trackedHomeValue = computed(() =>
             </div>
 
             <footer class="asset-card-footer">
-              <div class="row-actions">
-                <template v-if="a.instruction_manual_original_name">
-                  <a :href="manualUrl(a.id, 'instruction')" target="_blank">Instructions</a>
-                  <a :href="manualUrl(a.id, 'instruction', 'attachment')" title="Download instruction manual">⬇</a>
-                </template>
-                <template v-if="a.service_manual_original_name">
-                  <a :href="manualUrl(a.id, 'service')" target="_blank">Service</a>
-                  <a :href="manualUrl(a.id, 'service', 'attachment')" title="Download service manual">⬇</a>
-                </template>
-                <span
-                  v-if="!a.instruction_manual_original_name && !a.service_manual_original_name"
-                  class="muted"
-                  >No manuals</span
+              <router-link :to="`/assets/${a.id}/almanac`" class="pill-link">
+                <span class="material-symbols-outlined" aria-hidden="true">menu_book</span>
+                Almanac
+              </router-link>
+              <div class="card-actions">
+                <button type="button" class="pill" @click="handleEdit(a)">Edit</button>
+                <button
+                  type="button"
+                  class="icon-button danger"
+                  :aria-label="`Delete ${a.name}`"
+                  :title="`Delete ${a.name}`"
+                  @click="handleDelete(a.id)"
                 >
-              </div>
-              <div class="row-actions">
-                <router-link :to="`/assets/${a.id}/almanac`">Almanac</router-link>
-                <button @click="handleEdit(a)">Edit</button>
-                <button class="danger" @click="handleDelete(a.id)">Delete</button>
+                  <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                </button>
               </div>
             </footer>
           </article>
@@ -498,7 +498,7 @@ const trackedHomeValue = computed(() =>
         <div class="form-drawer-header">
           <h2>{{ editingId ? "Edit asset" : "New asset" }}</h2>
           <button type="button" class="form-drawer-close" aria-label="Close" @click="closeForm">
-            ✕
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
         </div>
         <div class="form-drawer-body">

@@ -66,7 +66,7 @@ function editButton(card) {
 }
 
 function deleteButton(card) {
-  return card.findAll("button").find((b) => b.text() === "Delete");
+  return card.findAll("button").find((b) => b.attributes("aria-label")?.startsWith("Delete "));
 }
 
 // The form only renders once the drawer is open — either via the "+ Add asset"
@@ -156,8 +156,8 @@ describe("AssetsPage", () => {
   it("links each asset card to its almanac page", async () => {
     const wrapper = await mountWithAssets([sampleAsset({ id: 7 })]);
 
-    const link = cardByName(wrapper, "Washing Machine").find("a");
-    expect(link.text()).toBe("Almanac");
+    const link = cardByName(wrapper, "Washing Machine").find("a.pill-link");
+    expect(link.text()).toContain("Almanac");
     expect(link.attributes("href")).toBe("/assets/7/almanac");
   });
 
@@ -335,24 +335,60 @@ describe("AssetsPage", () => {
     });
   });
 
-  it("lists assets showing warranty/replacement info, omitting a zero residual value", async () => {
+  it("shows model, warranty and replacement value on the card", async () => {
     const wrapper = await mountWithAssets([
-      sampleAsset({
-        warranty_expiry_date: "2027-06-01",
-        replacement_value: "1200.00",
-        residual_value: "50.00",
-      }),
+      sampleAsset({ warranty_expiry_date: "2099-06-01", replacement_value: "1200.00" }),
+      sampleAsset({ id: 2, name: "Rug", brand: null, model: null }),
+    ]);
+
+    const washingMachine = cardByName(wrapper, "Washing Machine").find(".asset-card-body").text();
+    expect(washingMachine).toContain("Consul / Facilite");
+    expect(washingMachine).toContain("until 2099-06-01");
+    expect(washingMachine).toContain("1200.00");
+
+    const rug = cardByName(wrapper, "Rug").find(".asset-card-body").text();
+    expect(rug).toContain("—");
+    expect(rug).not.toContain("1200.00");
+  });
+
+  it("marks an expired warranty as 'Expired'", async () => {
+    const wrapper = await mountWithAssets([sampleAsset({ warranty_expiry_date: "2001-01-01" })]);
+
+    expect(cardByName(wrapper, "Washing Machine").find(".asset-card-body").text()).toContain("Expired");
+  });
+
+  it("swaps the status badge for 'Expiring soon' on an active asset whose warranty ends within 90 days", async () => {
+    const soon = new Date();
+    soon.setDate(soon.getDate() + 30);
+    const iso = `${soon.getFullYear()}-${String(soon.getMonth() + 1).padStart(2, "0")}-${String(soon.getDate()).padStart(2, "0")}`;
+    const wrapper = await mountWithAssets([
+      sampleAsset({ warranty_expiry_date: iso }),
+      sampleAsset({ id: 2, name: "Rug", warranty_expiry_date: "2099-01-01" }),
+    ]);
+
+    const badge = cardByName(wrapper, "Washing Machine").find(".asset-card-header .status-badge");
+    expect(badge.text()).toBe("Expiring soon");
+    expect(badge.classes()).toContain("status-due_soon");
+    expect(cardByName(wrapper, "Washing Machine").find(".text-due-soon").text()).toBe(`until ${iso}`);
+    expect(cardByName(wrapper, "Rug").find(".asset-card-header .status-badge").text()).toBe("Active");
+  });
+
+  it("shows how many manuals each asset has", async () => {
+    const wrapper = await mountWithAssets([
+      sampleAsset({ instruction_manual_original_name: "a.pdf", service_manual_original_name: "b.pdf" }),
       sampleAsset({ id: 2, name: "Rug" }),
     ]);
 
-    const washingMachine = cardByName(wrapper, "Washing Machine");
-    expect(washingMachine.text()).toContain("Warranty until 2027-06-01");
-    expect(washingMachine.text()).toContain("Replacement 1200.00");
-    expect(washingMachine.text()).toContain("Residual 50.00");
+    expect(cardByName(wrapper, "Washing Machine").find(".asset-card-manuals").text()).toMatch(/Manuals\s*2$/);
+    expect(cardByName(wrapper, "Rug").find(".asset-card-manuals").text()).toMatch(/Manuals\s*0$/);
+  });
 
-    const rug = cardByName(wrapper, "Rug");
-    expect(rug.text()).toContain("—");
-    expect(rug.text()).not.toContain("Residual 0.00");
+  it("labels the icon-only Delete button with the asset's name", async () => {
+    const wrapper = await mountWithAssets([sampleAsset()]);
+
+    const del = deleteButton(cardByName(wrapper, "Washing Machine"));
+    expect(del.attributes("aria-label")).toBe("Delete Washing Machine");
+    expect(del.attributes("title")).toBe("Delete Washing Machine");
   });
 
   it("shows a warning or critical alert badge based on replacement_alert", async () => {
@@ -404,23 +440,6 @@ describe("AssetsPage", () => {
     const selects = formSelects(wrapper);
     expect(selects[0].element.value).toBe("appliance");
     expect(selects[3].element.value).toBe("1");
-  });
-
-  it("lists assets showing purchase info, falling back to '—'", async () => {
-    const wrapper = await mountWithAssets([
-      sampleAsset({
-        purchase_value: "3499.9",
-        purchase_date: "2024-03-15",
-        useful_life_months: 120,
-      }),
-      sampleAsset({ id: 2, name: "Rug" }),
-    ]);
-
-    const washingMachine = cardByName(wrapper, "Washing Machine");
-    expect(washingMachine.text()).toContain("3499.90");
-    expect(washingMachine.text()).toContain("2024-03-15");
-    expect(washingMachine.text()).toContain("120mo");
-    expect(cardByName(wrapper, "Rug").text()).toContain("—");
   });
 
   it("entering edit mode pre-fills the purchase fields", async () => {
