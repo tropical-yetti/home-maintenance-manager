@@ -165,7 +165,7 @@ describe("ServiceProvidersPage", () => {
 
     const deleteButton = cardByName(wrapper, "João's Repairs")
       .findAll("button")
-      .find((b) => b.text() === "Delete");
+      .find((b) => b.attributes("aria-label")?.startsWith("Delete "));
     await deleteButton.trigger("click");
     await flushPromises();
 

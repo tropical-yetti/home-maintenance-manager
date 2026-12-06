@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api } from "../api/client.js";
+import { workTypeBadgeClass, workTypeLabel } from "../utils/workOrderDisplay.js";
 
 const WORK_TYPES = ["preventive", "corrective", "upgrade"];
 const WORK_TYPE_ICONS = { preventive: "event_repeat", corrective: "build", upgrade: "upgrade" };
@@ -347,7 +348,10 @@ const totalSpent = computed(() =>
         <h1>Work Orders</h1>
         <p class="muted">A clean log of repairs, routine work, receipts, and supplies used around the house.</p>
       </div>
-      <button type="button" class="primary" @click="openNewForm">+ New work order</button>
+      <button type="button" class="primary" @click="openNewForm">
+        <span class="material-symbols-outlined" aria-hidden="true">add</span>
+        New work order
+      </button>
     </section>
 
     <section class="stat-strip" aria-label="Work orders summary">
@@ -432,7 +436,7 @@ const totalSpent = computed(() =>
               <div class="wo-card-title">
                 <span class="material-symbols-outlined" aria-hidden="true">{{ WORK_TYPE_ICONS[wo.work_type] }}</span>
                 <h3>{{ wo.description }}</h3>
-                <span class="badge-neutral">{{ wo.work_type }}</span>
+                <span :class="workTypeBadgeClass(wo.work_type)">{{ workTypeLabel(wo.work_type) }}</span>
               </div>
               <p class="muted">{{ assetName(wo.asset_id) }}<template v-if="detailLine(wo)"> · {{ detailLine(wo) }}</template></p>
             </div>
@@ -443,9 +447,17 @@ const totalSpent = computed(() =>
               </span>
               <span class="muted">{{ wo.performed_at }}</span>
               <span>{{ Number(wo.cost).toFixed(2) }}</span>
-              <div class="row-actions">
-                <button @click="handleEdit(wo)">Edit</button>
-                <button class="danger" @click="handleDelete(wo.id)">Delete</button>
+              <div class="card-actions">
+                <button type="button" class="pill" @click="handleEdit(wo)">Edit</button>
+                <button
+                  type="button"
+                  class="icon-button danger"
+                  :aria-label="`Delete ${wo.description}`"
+                  :title="`Delete ${wo.description}`"
+                  @click="handleDelete(wo.id)"
+                >
+                  <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                </button>
               </div>
             </div>
           </article>
@@ -458,7 +470,7 @@ const totalSpent = computed(() =>
         <div class="form-drawer-header">
           <h2>{{ editingId ? "Edit work order" : "New work order" }}</h2>
           <button type="button" class="form-drawer-close" aria-label="Close" @click="closeForm">
-            ✕
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
         </div>
         <div class="form-drawer-body">

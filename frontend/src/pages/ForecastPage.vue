@@ -236,7 +236,10 @@ function dueLabel(f) {
               </div>
               <div class="row-actions">
                 <input type="date" :value="dateFor(f.id)" @input="handleDateChange(f.id, $event)" />
-                <button class="primary" @click="handleLogCompletion(f)">Log</button>
+                <button class="primary" @click="handleLogCompletion(f)">
+                  <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+                  Log
+                </button>
               </div>
             </div>
           </article>

@@ -459,10 +459,35 @@ h3 {
 
 .asset-card-footer {
   display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding-top: var(--space-sm);
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  padding-top: var(--space-md);
   border-top: 1px solid var(--border);
+}
+
+.asset-card-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.asset-card-manuals .material-symbols-outlined {
+  font-size: 1.1rem;
+  color: var(--muted);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+.text-due-soon {
+  color: var(--due-soon);
+  font-weight: 600;
 }
 
 @media (max-width: 1024px) {
@@ -872,9 +897,13 @@ h3 {
 .form-drawer-close {
   border: none;
   background: none;
-  font-size: 1.1rem;
   line-height: 1;
-  padding: 0.25rem 0.5rem;
+  padding: 0.35rem;
+  border-radius: 999px;
+}
+
+.form-drawer-close:hover {
+  background: var(--border);
 }
 
 .form-drawer-body {
@@ -923,11 +952,78 @@ textarea {
 
 button {
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
   border: 1px solid var(--border);
   background: #fff;
   border-radius: 6px;
   padding: 0.45rem 0.9rem;
   font-size: 0.85rem;
+}
+
+/* Material Symbols inside buttons/link-buttons: sized to the label, not the
+   font's 24px default, so icon+text buttons keep their text-only height. */
+button .material-symbols-outlined,
+.button-link .material-symbols-outlined,
+.pill-link .material-symbols-outlined {
+  font-size: 1.15em;
+  line-height: 1;
+}
+
+/* Icon-only action (e.g. a card's Delete). Always carries an aria-label naming
+   the action and its target, and a title for the mouse tooltip. */
+.icon-button {
+  border: none;
+  background: none;
+  padding: 0.35rem;
+  border-radius: 999px;
+  color: var(--muted);
+}
+
+.icon-button:hover {
+  background: var(--surface-container-low);
+}
+
+.icon-button.danger:hover {
+  color: var(--overdue);
+}
+
+.icon-button .material-symbols-outlined {
+  font-size: 1.25rem;
+}
+
+/* Rounded outline button for a card's secondary action (Edit). */
+button.pill {
+  border-radius: 999px;
+  padding: 0.35rem 0.85rem;
+}
+
+/* Tinted pill link for navigation (a card's Almanac link, the Almanac's back link). */
+.pill-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: var(--surface-container-low);
+  color: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.pill-link:hover {
+  background: var(--border);
+}
+
+/* A card footer's trailing action group: Edit pill + Delete icon. */
+.card-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-left: auto;
 }
 
 button.primary {
@@ -949,14 +1045,6 @@ button.danger {
 /* Asset Almanac (PLAN.md §6, Fase 5, Tarefa 4): hero card with an attribute strip,
    an Attachments / Sub-assets split, then the timeline. The page only views — edits
    hand off to the drawer on the page that owns them (/assets?edit=, /work-orders?asset=). */
-.back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
 .badge-row {
   display: flex;
   flex-wrap: wrap;

@@ -113,7 +113,10 @@ function jobsLabel(provider) {
         <h1>Service Providers</h1>
         <p class="muted">Trusted technicians, plumbers, and electricians ready when a job needs a pro.</p>
       </div>
-      <button type="button" class="primary" @click="openNewForm">+ Add service provider</button>
+      <button type="button" class="primary" @click="openNewForm">
+        <span class="material-symbols-outlined" aria-hidden="true">add</span>
+        Add service provider
+      </button>
     </section>
 
     <div class="card">
@@ -139,9 +142,17 @@ function jobsLabel(provider) {
               <span v-if="p.email">{{ p.email }}</span>
               <span v-if="!p.phone && !p.email" class="muted">No contact info</span>
             </div>
-            <div class="row-actions">
-              <button @click="handleEdit(p)">Edit</button>
-              <button class="danger" @click="handleDelete(p.id)">Delete</button>
+            <div class="card-actions">
+              <button type="button" class="pill" @click="handleEdit(p)">Edit</button>
+              <button
+                type="button"
+                class="icon-button danger"
+                :aria-label="`Delete ${p.name}`"
+                :title="`Delete ${p.name}`"
+                @click="handleDelete(p.id)"
+              >
+                <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+              </button>
             </div>
           </footer>
         </article>
@@ -153,7 +164,7 @@ function jobsLabel(provider) {
         <div class="form-drawer-header">
           <h2>{{ editingId ? "Edit service provider" : "New service provider" }}</h2>
           <button type="button" class="form-drawer-close" aria-label="Close" @click="closeForm">
-            ✕
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
         </div>
         <div class="form-drawer-body">
