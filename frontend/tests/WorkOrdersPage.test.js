@@ -1,5 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createMemoryHistory, createRouter } from "vue-router";
 
 vi.mock("../src/api/client.js", () => ({
   api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), del: vi.fn(), upload: vi.fn(), url: vi.fn() },
@@ -39,7 +40,14 @@ function sampleWorkOrder(overrides = {}) {
   };
 }
 
-async function mountWithData(workOrders = []) {
+function testRouter() {
+  return createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: "/work-orders", component: { template: "<div>stub</div>" } }],
+  });
+}
+
+async function mountWithData(workOrders = [], path = "/work-orders") {
   api.get.mockImplementation((path) => {
     if (path === "/work-orders") return Promise.resolve(workOrders);
     if (path === "/assets") return Promise.resolve(assets);
@@ -48,8 +56,12 @@ async function mountWithData(workOrders = []) {
     if (path === "/service-providers") return Promise.resolve(providers);
     return Promise.resolve(supplies);
   });
-  const wrapper = mount(WorkOrdersPage);
+  const router = testRouter();
+  router.push(path);
+  await router.isReady();
+  const wrapper = mount(WorkOrdersPage, { global: { plugins: [router] } });
   await flushPromises();
+  wrapper.router = router;
   return wrapper;
 }
 
@@ -223,6 +235,20 @@ describe("WorkOrdersPage", () => {
     expect(planSelect.element.disabled).toBe(false);
     const optionLabels = planSelect.findAll("option").map((o) => o.text());
     expect(optionLabels).toEqual(["None", "Filter cleaning"]);
+  });
+
+  it("opens the drawer pre-filled with the asset from ?asset= (the Almanac's Log work order handoff)", async () => {
+    const wrapper = await mountWithData([], "/work-orders?asset=2");
+
+    expect(wrapper.find(".form-drawer.open").exists()).toBe(true);
+    expect(selects(wrapper)[0].element.value).toBe("2");
+    expect(wrapper.router.currentRoute.value.query).toEqual({});
+  });
+
+  it("keeps the drawer closed without a ?asset= query", async () => {
+    const wrapper = await mountWithData([]);
+
+    expect(wrapper.find(".form-drawer.open").exists()).toBe(false);
   });
 
   it("resets the plan when the asset changes", async () => {

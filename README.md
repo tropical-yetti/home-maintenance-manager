@@ -285,11 +285,15 @@ on tablet/desktop (`PLAN.md` §5.1), triggered by "+ New work order" or by
 editing an existing row. Supply quantities use a `-`/`+` stepper instead of
 a bare number input.
 
-Each asset has an "Almanac" page (`/assets/:id/almanac`, linked from the
-Assets table) showing its unified work order timeline (cards on mobile,
-table on desktop/tablet — `PLAN.md` §5.1), its sub-assets, and its attached
-manuals. It's read-only: editing still happens from the Assets/Work Orders
-pages.
+Each asset has an "Almanac" page (`/assets/:id/almanac`, linked from each
+asset card) with a hero summary (category/status/warranty/replacement
+badges, brand & model, location, warranty coverage, total spent, and
+TCO/life used/fatigue when available), its attached manuals and
+sub-assets side by side, and a unified work order timeline filterable by
+type (cards on mobile, table on desktop/tablet — `PLAN.md` §5.1). The page
+itself is read-only: "Edit asset" opens the Assets page's drawer for that
+asset (`/assets?edit=<id>`), and "+ Log work order" opens the Work Orders
+drawer with the asset pre-selected (`/work-orders?asset=<id>`).
 
 ### Running with Docker
 

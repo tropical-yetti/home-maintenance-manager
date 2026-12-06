@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { api } from "../api/client.js";
 
 const WORK_TYPES = ["preventive", "corrective", "upgrade"];
@@ -69,7 +70,23 @@ function load() {
   api.get("/supplies").then((data) => (supplies.value = data));
 }
 
-onMounted(load);
+const route = useRoute();
+const router = useRouter();
+
+// The Almanac's "Log work order" links here as /work-orders?asset=<id>: open the drawer
+// with that asset preselected. The query is dropped once consumed so it can't reopen.
+function openNewFromQuery() {
+  const assetId = route.query.asset;
+  if (!assetId) return;
+  openNewForm();
+  form.asset_id = String(assetId);
+  router.replace({ path: route.path });
+}
+
+onMounted(() => {
+  load();
+  openNewFromQuery();
+});
 
 const plansForAsset = computed(() =>
   maintenancePlans.value.filter((plan) => String(plan.asset_id) === String(form.asset_id))

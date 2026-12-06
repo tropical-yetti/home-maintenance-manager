@@ -80,15 +80,16 @@ function setFileInput(input, file) {
   return input.trigger("change");
 }
 
-async function mountWithAssets(assets = [], locations = []) {
+async function mountWithAssets(assets = [], locations = [], path = "/assets") {
   api.get.mockImplementation((path) =>
     Promise.resolve(path === "/locations" ? locations : assets)
   );
   const router = testRouter();
-  router.push("/assets");
+  router.push(path);
   await router.isReady();
   const wrapper = mount(AssetsPage, { global: { plugins: [router] } });
   await flushPromises();
+  wrapper.router = router;
   return wrapper;
 }
 
@@ -437,6 +438,21 @@ describe("AssetsPage", () => {
     expect(inputs[3].element.value).toBe("3499.9");
     expect(inputs[4].element.value).toBe("2024-03-15");
     expect(inputs[5].element.value).toBe("120");
+  });
+
+  it("opens the edit drawer for the asset named in ?edit= (the Almanac's Edit handoff)", async () => {
+    const wrapper = await mountWithAssets([sampleAsset()], [], "/assets?edit=1");
+
+    expect(wrapper.find(".form-drawer.open").exists()).toBe(true);
+    expect(formInputs(wrapper)[0].element.value).toBe("Washing Machine");
+    expect(wrapper.router.currentRoute.value.query).toEqual({});
+  });
+
+  it("ignores an ?edit= id that matches no asset", async () => {
+    const wrapper = await mountWithAssets([sampleAsset()], [], "/assets?edit=99");
+
+    expect(wrapper.find(".form-drawer.open").exists()).toBe(false);
+    expect(wrapper.router.currentRoute.value.query).toEqual({});
   });
 
   it("entering edit mode pre-fills the form and shows the current manual", async () => {
