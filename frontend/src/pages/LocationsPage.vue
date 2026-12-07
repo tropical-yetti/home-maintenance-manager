@@ -136,7 +136,10 @@ const mappedPct = computed(() =>
         <h1>Home Locations</h1>
         <p class="muted">Organize rooms, floors, and outdoor zones so every asset has a clear home.</p>
       </div>
-      <button type="button" class="primary" @click="openNewForm">+ Add location</button>
+      <button type="button" class="primary" @click="openNewForm">
+        <span class="material-symbols-outlined" aria-hidden="true">add</span>
+        Add location
+      </button>
     </section>
 
     <section class="stat-strip" aria-label="Locations summary">
@@ -176,9 +179,17 @@ const mappedPct = computed(() =>
             </div>
             <div class="location-card-header-actions">
               <span class="badge-neutral">{{ childCountLabel(zone) }}</span>
-              <div class="row-actions">
-                <button @click="handleEdit(zone)">Edit</button>
-                <button class="danger" @click="handleDelete(zone.id)">Delete</button>
+              <div class="card-actions">
+                <button type="button" class="pill" @click="handleEdit(zone)">Edit</button>
+                <button
+                  type="button"
+                  class="icon-button danger"
+                  :aria-label="`Delete ${zone.name}`"
+                  :title="`Delete ${zone.name}`"
+                  @click="handleDelete(zone.id)"
+                >
+                  <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                </button>
               </div>
             </div>
           </header>
@@ -192,9 +203,17 @@ const mappedPct = computed(() =>
               <span>{{ item.location.name }}</span>
               <span class="location-list-item-trailing">
                 <span class="muted">{{ assetCount(item.location.id) }} asset(s)</span>
-                <div class="row-actions">
-                  <button @click="handleEdit(item.location)">Edit</button>
-                  <button class="danger" @click="handleDelete(item.location.id)">Delete</button>
+                <div class="card-actions">
+                  <button type="button" class="pill" @click="handleEdit(item.location)">Edit</button>
+                  <button
+                    type="button"
+                    class="icon-button danger"
+                    :aria-label="`Delete ${item.location.name}`"
+                    :title="`Delete ${item.location.name}`"
+                    @click="handleDelete(item.location.id)"
+                  >
+                    <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                  </button>
                 </div>
               </span>
             </li>
@@ -209,7 +228,7 @@ const mappedPct = computed(() =>
         <div class="form-drawer-header">
           <h2>{{ editingId ? "Edit location" : "New location" }}</h2>
           <button type="button" class="form-drawer-close" aria-label="Close" @click="closeForm">
-            ✕
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
         </div>
         <div class="form-drawer-body">

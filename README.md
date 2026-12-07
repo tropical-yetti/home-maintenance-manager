@@ -100,7 +100,16 @@ with a "+ Add asset" button, a 3-stat strip (active assets across N rooms /
 warranties expiring within the next 90 days / tracked home value, the sum
 of active assets' replacement values), and the create/edit form moved into
 the same right-side slide-over drawer — the form's fields and behavior
-(dynamic meter fields, manual uploads) are unchanged.
+(dynamic meter fields, manual uploads) are unchanged. Each card is a
+summary: model, warranty ("until <date>", "Expired", or highlighted with
+an "Expiring soon" badge within 90 days), replacement value, a manuals
+count, and the replacement-alert badge; purchase, meter, life-used and
+CAPEX details live on the asset's Almanac.
+
+Across the list pages, card actions follow the DS mockups: an "Edit" pill
+and an icon-only Delete (trash) button labelled "Delete <name>" for screen
+readers and as a tooltip; primary "Add/New" buttons and the drawer's close
+button use Material Symbols icons.
 
 The **Forecast** page (`/`, `PLAN.md` §6, Fase 5) replaces its previous
 table + inline notification banner with a 3-stat strip (overdue/due-soon/

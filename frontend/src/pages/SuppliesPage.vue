@@ -199,7 +199,10 @@ const linkedToPlansCount = computed(
         <h1>Supplies &amp; Consumables</h1>
         <p class="muted">Filters, cleaning tablets, and spare parts ready whenever a routine comes due.</p>
       </div>
-      <button type="button" class="primary" @click="openNewForm">+ Add supply</button>
+      <button type="button" class="primary" @click="openNewForm">
+        <span class="material-symbols-outlined" aria-hidden="true">add</span>
+        Add supply
+      </button>
     </section>
 
     <section class="stat-strip" aria-label="Supplies summary">
@@ -314,9 +317,17 @@ const linkedToPlansCount = computed(
                   +
                 </button>
               </div>
-              <div class="row-actions">
-                <button @click="handleEdit(s)">Edit</button>
-                <button class="danger" @click="handleDelete(s.id)">Delete</button>
+              <div class="card-actions">
+                <button type="button" class="pill" @click="handleEdit(s)">Edit</button>
+                <button
+                  type="button"
+                  class="icon-button danger"
+                  :aria-label="`Delete ${s.name}`"
+                  :title="`Delete ${s.name}`"
+                  @click="handleDelete(s.id)"
+                >
+                  <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                </button>
               </div>
             </footer>
           </article>
@@ -329,7 +340,7 @@ const linkedToPlansCount = computed(
         <div class="form-drawer-header">
           <h2>{{ editingId ? "Edit supply" : "New supply item" }}</h2>
           <button type="button" class="form-drawer-close" aria-label="Close" @click="closeForm">
-            ✕
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
         </div>
         <div class="form-drawer-body">

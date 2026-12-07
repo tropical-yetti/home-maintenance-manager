@@ -2049,6 +2049,50 @@ is), side drawer, or modal:
   verification (same disclosed limitation as prior slices).
 - **No migration** — frontend-only, no backend changes.
 
+## 2026-12-06 — Fase 5: icon and card polish from the Stitch images
+
+The user pointed out that icons visible in the Stitch-generated images
+(e.g. Assets' trash-can Delete) were missing from the app. Root cause:
+every Tarefa 4 slice was built from the `.ds/*.html` exports, and those
+exports **don't match the rendered images** — `assets.html` has no
+Almanac/Edit/Delete actions at all, so the text buttons were an
+improvisation to fill that gap. Not related to the no-Tailwind decision:
+icons come from the Material Symbols font, already loaded. The user then
+added the desktop PNGs to `.ds/` and confirmed that, since Stitch has no
+context on the app's features, the app's own adaptations stand; the
+images guide the visual treatment.
+
+- **Card actions, all list pages** (Assets, Plans, Supplies, Work Orders,
+  Locations, Providers): "Edit" as an outlined pill + icon-only Delete
+  (`delete`). Only the Assets image shows these actions; the same pattern
+  is applied everywhere for consistency. Each icon-only button carries
+  `aria-label`/`title` "Delete <name>" (description for work orders),
+  which tests now use to find it.
+- **Icons**: `add` on primary Add/New buttons, `close` on the drawer's
+  close button, `check_circle` on Forecast's Log, `menu_book` on the
+  Assets card's Almanac pill, `visibility`/`download` on the Almanac's
+  attachments; the Almanac's back link is a pill. `button` is now
+  `inline-flex` globally so icon+label align.
+- **Assets card slimmed to the image's shape** (proposed, approved):
+  model, warranty ("until <date>" in the due-soon color within 90 days,
+  "Expired" once past), replacement value, and the replacement-alert
+  badge (kept, as with "overdue"). An active asset expiring within 90
+  days shows "Expiring soon" in place of its "Active" badge, as in the
+  image. Purchase, meter, life-used and residual details moved off the
+  card — they're on the Almanac. **Manuals**: per the user, the card
+  keeps a manuals indicator, reduced to a document icon + "Manuals" + a
+  count (0–2); the view/download links now live on the Almanac.
+- **Work type badges** (Work Orders and Almanac timeline): "Corrective"
+  in the due-soon color, Preventive/Upgrade neutral, capitalized — as in
+  the images. Shared via `src/utils/workOrderDisplay.js`. The Almanac's
+  receipt cell shows "PDF" (filename kept in `title`/`aria-label`).
+- **Still not adopted**, unchanged from earlier slices because the data
+  model doesn't back them: Upload manual / Link sub-asset buttons,
+  attachment size/date, work-order Open/Scheduled status, plans'
+  On-time rate and Pause/Resume, Forecast's "In stock" tag.
+- **Tests**: 180/180, `npm run build` clean. No live-browser visual
+  check (same disclosed limitation as earlier slices).
+
 ## Deferred / open
 
 - **Depreciation calculation itself** is not implemented — only the

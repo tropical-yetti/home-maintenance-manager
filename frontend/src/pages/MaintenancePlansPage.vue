@@ -204,7 +204,10 @@ const meterBasedCount = computed(() => cadenceCount("meter"));
         <h1>Maintenance Plans</h1>
         <p class="muted">Recurring care routines that keep your home assets running smoothly.</p>
       </div>
-      <button type="button" class="primary" @click="openNewForm">+ New plan</button>
+      <button type="button" class="primary" @click="openNewForm">
+        <span class="material-symbols-outlined" aria-hidden="true">add</span>
+        New plan
+      </button>
     </section>
 
     <section class="stat-strip" aria-label="Plans summary">
@@ -302,9 +305,17 @@ const meterBasedCount = computed(() => cadenceCount("meter"));
                 Last performed: {{ plan.last_performed_at || "never" }}
                 <template v-if="plan.last_performed_meter != null">({{ plan.last_performed_meter }})</template>
               </span>
-              <div class="row-actions">
-                <button @click="handleEdit(plan)">Edit</button>
-                <button class="danger" @click="handleDelete(plan.id)">Delete</button>
+              <div class="card-actions">
+                <button type="button" class="pill" @click="handleEdit(plan)">Edit</button>
+                <button
+                  type="button"
+                  class="icon-button danger"
+                  :aria-label="`Delete ${plan.name}`"
+                  :title="`Delete ${plan.name}`"
+                  @click="handleDelete(plan.id)"
+                >
+                  <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                </button>
               </div>
             </footer>
           </article>
@@ -317,7 +328,7 @@ const meterBasedCount = computed(() => cadenceCount("meter"));
         <div class="form-drawer-header">
           <h2>{{ editingId ? "Edit maintenance plan" : "New maintenance plan" }}</h2>
           <button type="button" class="form-drawer-close" aria-label="Close" @click="closeForm">
-            ✕
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
         </div>
         <div class="form-drawer-body">

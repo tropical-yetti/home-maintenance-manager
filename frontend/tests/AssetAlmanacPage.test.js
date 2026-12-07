@@ -199,7 +199,9 @@ describe("AssetAlmanacPage", () => {
       workOrders: [sampleWorkOrder({ receipt_original_name: "receipt.pdf" })],
     });
 
-    expect(wrapper.text()).toContain("receipt.pdf");
+    const link = wrapper.find(".timeline-table .wo-receipt-flag");
+    expect(link.attributes("title")).toBe("receipt.pdf");
+    expect(link.attributes("aria-label")).toBe("Receipt: receipt.pdf");
   });
 
   it("shows an empty state when there are no work orders", async () => {
